@@ -108,9 +108,14 @@ function build([name,diff,speed,max,gap,flip,air,len,modes,sky,seed=0,wave=8,tal
         if(i&&k%4===0){blocks.push([x,4,1]);x+=4+gap}
         else{const n=1+k*7%max;row(spikes,n);x+=n+gap}
       }else if(mode==='ship'||mode==='ufo'){
-        const low=k%2;(low?blocks:roofs).push([x,2,tall]);if(i>1)row(low?tops:spikes,2);x+=air
+        const low=k%2;(low?blocks:roofs).push([x,2,tall]);if(i>1)row(low?tops:spikes,2);if(k%3===0)tops.push(x+(air>>1));x+=air
       }else if(mode==='wave'){
         (k%2?blocks:roofs).push([x,1,wtall]);x+=wave
+      }else if(mode==='hook'){
+        // довга яма з шипів або стовп: перелетіти можна лише на гаку
+        // шипи зверху не дають злітати надто високо
+        if(k%2){const n=2+max,m=x+(n>>1);row(spikes,n);tops.push(m,m+1);x+=n+air+3}
+        else{blocks.push([x,2,tall]);if(i>1)tops.push(x+1);x+=air+5}
       }else{const n=1+k*5%max;row(up?tops:spikes,n);up=!up;x+=n+flip}
     }
     x+=2;
@@ -120,11 +125,11 @@ function build([name,diff,speed,max,gap,flip,air,len,modes,sky,seed=0,wave=8,tal
 const LEVELS=[
 ['Легко','★',9,2,7,7,11,32,'cube ship cube',['#231942','#a44a76'],0,9,2.4,3.2],
 ['Нормально','★★',10,2,6,6,10,36,'cube ball cube ship',['#04263b','#1b8a8f'],0,9,2.6,3.4],
-['Середньо','★★★',10.5,3,6,6,10,40,'cube wave ufo cube ball ship',['#0d2b1a','#4c9a4a'],0,8,2.8,3.5],
-['Важко','★★★★',11,3,5,5,9,44,'cube wave ship spider cube ufo',['#2b1a05','#c98a2d'],0,8,3,3.6],
-['Експерт','★★★★★',12,3,5,5,9,50,'cube wave ball ufo cube spider ship',['#1b0b3a','#6a3fd0'],0,7,3.1,3.8],
-['Демон','★★★★★★',12.5,3,4,4,8,56,'cube wave ship ball spider ufo cube',['#2b0505','#b3242f'],0,7,3.3,3.9],
-['Безуміє','★★★★★★★',13.5,4,4,4,8,62,'cube wave spider ship ball ufo spider cube',['#050505','#8a1d7a'],0,7,3.4,4]].map(build);
+['Середньо','★★★',10.5,3,6,6,10,40,'cube wave ufo cube hook ball ship',['#0d2b1a','#4c9a4a'],0,8,2.8,3.5],
+['Важко','★★★★',11,3,5,5,9,44,'cube wave ship hook spider cube ufo',['#2b1a05','#c98a2d'],0,8,3,3.6],
+['Експерт','★★★★★',12,3,5,5,9,50,'cube wave ball ufo hook cube spider ship',['#1b0b3a','#6a3fd0'],0,7,3.1,3.8],
+['Демон','★★★★★★',12.5,3,4,4,8,56,'cube wave ship ball hook spider ufo cube',['#2b0505','#b3242f'],0,7,3.3,3.9],
+['Безуміє','★★★★★★★',13.5,4,4,4,8,62,'cube wave spider ship hook ball ufo spider cube',['#050505','#8a1d7a'],0,7,3.4,4]].map(build);
 // додаткові рівні: тижневий (7) і місячний (8), змінюються разом із періодом
 const MAIN=7;
 function periods(){
@@ -141,15 +146,17 @@ function extra(i){
   l.reward=i?500:200;l.snow=ny;l.id=id;return l;
 }
 LEVELS.push(extra(0),extra(1));
-const CEIL=6,MODES={cube:['Куб','#7dff9a'],ship:['Літак','#ff7ad9'],ufo:['НЛО','#ffa53d'],ball:['М’яч','#ff5252'],spider:['Павук','#b388ff'],wave:['Хвиля','#40c4ff']};
-const flies=m=>m==='ship'||m==='ufo'||m==='wave';
+const CEIL=6,MODES={cube:['Куб','#7dff9a'],ship:['Літак','#ff7ad9'],ufo:['НЛО','#ffa53d'],ball:['М’яч','#ff5252'],spider:['Павук','#b388ff'],wave:['Хвиля','#40c4ff'],hook:['Гак','#d4ff3f']};
+const flies=m=>m==='ship'||m==='ufo'||m==='wave'||m==='hook';
+// гак: точка на стелі (клітинок попереду), швидкість змотування, тяжіння, межа швидкості
+const HOOK={ahead:3,reel:4,grav:60,max:18};
 const JUMP=19.6,GRAV=87,STEP=1/120;
 let li=0,level=LEVELS[0],spikes=level.spikes,blocks=level.blocks,END=level.end;
 let p,state='menu',held=false,tries=1,best=0,acc=0,last=0,W,H,S,GY;
 // англійський переклад; префікс (номер, зірки, значок) лишається як є
 const EN={'Легко':'Easy','Нормально':'Normal','Середньо':'Medium','Важко':'Hard','Експерт':'Expert','Демон':'Demon','Безуміє':'Insane','довгий':'long',
 'Крижаний палац':'Ice Palace','Новорічна ніч':'New Year Night','Місячне випробування':'Monthly Challenge','Тижневе випробування':'Weekly Challenge',
-'Куб':'Cube','Літак':'Ship','НЛО':'UFO','М’яч':'Ball','Павук':'Spider','Хвиля':'Wave','Грати':'Play','Скіни':'Skins','Магазин':'Shop','Інше':'More',
+'Куб':'Cube','Літак':'Ship','НЛО':'UFO','М’яч':'Ball','Павук':'Spider','Хвиля':'Wave','Гак':'Hook','Фон':'Background','Режими':'Modes','Режим у меню':'Menu mode','Фіолетовий':'Purple','Синій':'Blue','Зима':'Winter','Захід сонця':'Sunset','Нічне місто':'Night city','Космос':'Space','Неон':'Neon','Грати':'Play','Скіни':'Skins','Магазин':'Shop','Інше':'More',
 'Додаткові':'Extra','Створювати':'Create','Практикувати':'Training','Налаштування':'Settings','Назад':'Back','Обери стиль':'Choose a style',
 'Пройдіть всі левели, щоб створювати!':'Beat all levels to create!','Денні':'Daily','Тижневі':'Weekly','Місячні':'Monthly','Нові щодня':'New every day',
 'Нові щопонеділка':'New every Monday','Нові щомісяця':'New every month','Обрано':'Selected','Обрати':'Select','Практика':'Practice',
@@ -157,16 +164,24 @@ const EN={'Легко':'Easy','Нормально':'Normal','Середньо':'
 'Прибрати':'Remove','Тут старт':'Start here','Пауза':'Paused','Блок':'Block','Шип':'Spike','Блок зверху':'Ceiling block','Шип зверху':'Ceiling spike',
 'Зірка':'Star','Кристал':'Crystal','Ліхтар':'Lamp','Ялинка':'Tree','Ланцюг':'Chain','Стрілка':'Arrow','Стерти':'Erase',
 'Смерть':'Death','Звук смерті':'Death sound','Стандартний':'Classic','Без звуку':'Silent','Писк':'Squeak','Лазер':'Laser','Сумний':'Sad','Грім':'Thunder','Перемога?':'Victory?','Без ефекту':'No effect','Уламки':'Shards','Вибух':'Explosion','Кільця':'Rings','Спалах':'Flash','Пікселі':'Pixels'};
-let lang='uk',death='none',dsound='classic';
+let lang='uk',death='none',dsound='classic',bg='',menuMode='cube';
+// фони головного меню: назва, монети, геми, небо
+const BGS={purple:['Фіолетовий',0,0,['#231942','#a44a76']],blue:['Синій',0,0,['#06122e','#3d6fb8']],winter:['Зима',150,5,['#0b1d44','#5f8fc4']],
+sunset:['Захід сонця',100,0,['#3b1053','#ff8a4c']],city:['Нічне місто',200,5,['#070b1f','#3b2a6e']],space:['Космос',300,10,['#02020a','#1a0f3d']],neon:['Неон',400,20,['#12002b','#3a0057']]};
+const isWinter=()=>[11,0].includes(new Date().getMonth());
+// взимку зимовий фон безкоштовний
+const bgPrice=k=>k==='winter'&&isWinter()?[0,0]:[BGS[k][1],BGS[k][2]];
+const hasBg=k=>!bgPrice(k)[0]||bought.includes('bg:'+k);
+const menuBg=()=>BGS[bg]&&hasBg(bg)?bg:isWinter()?'winter':'purple';
 const L=(uk,en)=>lang==='en'?en:uk;
 function T(t){if(lang!=='en')return t;const [,pre,rest]=t.match(/^([^А-ЯІЇЄҐа-яіїєґ]*)([\s\S]*)$/);return pre+(EN[rest]||rest)}
 let ac,sound=true,beat=0,nextNote=0,skin=0;
 const SKINS=[['#5ce1e6','#231942','#ffd166'],['#ff6b4a','#4a0d1f','#ffe08a'],['#a8f04a','#143d2b','#ffffff'],['#b388ff','#2a1260','#ffffff'],['#ffd23f','#7a4a00','#fff6c2'],['#e8fbff','#3a7bd5','#0b2a4a'],['#ff4f81','#2b0716','#ffe3ec'],['#2b2b3a','#00f5d4','#ff3860']];
 const NAMES=['Бірюза','Лава','Лайм','Фіалка','Золото','Крига'];
 let coins=0,gems=0,items=[],owned=[0,1,2],bests=LEVELS.map(()=>0),skins={},tab="cube",page=0,bought=[],practice=false,cps=[],cpTime=0;
-try{const d=JSON.parse(localStorage.getItem('gdash-save'));if(d){coins=d.coins||0;gems=d.gems||0;owned=d.owned||owned;bests=d.v===9&&d.bests||bests;skins=d.skins||{};lang=d.lang||lang;sound=d.sound??sound;death=d.death||death;dsound=d.dsound||dsound;bests[MAIN]=bests[MAIN+1]=0;(d.ex||[]).forEach(([id,pct],i)=>{if(LEVELS[MAIN+i].id===id)bests[MAIN+i]=pct});bought=d.bought||Object.entries(skins).filter(([,v])=>v).map(([k,v])=>k+':'+v)}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem('gdash-save'));if(d){coins=d.coins||0;gems=d.gems||0;owned=d.owned||owned;bests=d.v===9&&d.bests||bests;skins=d.skins||{};lang=d.lang||lang;bg=d.bg||bg;menuMode=d.menuMode||menuMode;sound=d.sound??sound;death=d.death||death;dsound=d.dsound||dsound;bests[MAIN]=bests[MAIN+1]=0;(d.ex||[]).forEach(([id,pct],i)=>{if(LEVELS[MAIN+i].id===id)bests[MAIN+i]=pct});bought=d.bought||Object.entries(skins).filter(([,v])=>v).map(([k,v])=>k+':'+v)}}catch(e){}
 if(!SKINS[skin])skin=0;
-function save(){try{localStorage.setItem('gdash-save',JSON.stringify({v:9,lang,sound,death,dsound,ex:[0,1].map(i=>[LEVELS[MAIN+i].id,bests[MAIN+i]||0]),bought,skins,coins,gems,owned,bests,skin}))}catch(e){}}
+function save(){try{localStorage.setItem('gdash-save',JSON.stringify({v:9,bg,menuMode,lang,sound,death,dsound,ex:[0,1].map(i=>[LEVELS[MAIN+i].id,bests[MAIN+i]||0]),bought,skins,coins,gems,owned,bests,skin}))}catch(e){}}
 function earn(n){if(level.custom||level.train)return;coins+=n;bests[li]=best;save()}
 
 function reset(){p={x:0,y:0,v:0,r:0,ground:true,mode:level.mode||'cube',g:1,tap:false};beat=0;nextNote=0;
@@ -249,12 +264,12 @@ function die(){
 // чекпоінт ставиться лише там, де попереду вільно
 function safe(){
   const x=p.x,clear=![...spikes,...level.tops].some(s=>s>x-1&&s<x+5)&&![...blocks,...level.roofs].some(([bx,w])=>bx+w>x-1&&bx<x+5);
-  return clear&&(flies(p.mode)?p.y>1&&p.y<4:p.ground);
+  return clear&&!p.rope&&(flies(p.mode)?p.y>1&&p.y<4:p.ground);
 }
-function checkpoint(){cps.push({...p,v:flies(p.mode)?0:p.v,tap:false,trail:[],dir:null});cpTime=0}
+function checkpoint(){cps.push({...p,v:flies(p.mode)?0:p.v,tap:false,rope:null,trail:[],dir:null});cpTime=0}
 function respawn(){reset();cpTime=0;if(practice&&cps.length)p={...cps[cps.length-1]}}
 function update(){
-  for(const [x,mode] of level.portals)if(p.x<x&&p.x+level.speed*STEP>=x){p.mode=mode;p.g=1;p.v*=.3;p.r=0;p.trail=[];p.dir=null}
+  for(const [x,mode] of level.portals)if(p.x<x&&p.x+level.speed*STEP>=x){p.mode=mode;p.g=1;p.v*=.3;p.r=0;p.rope=null;p.trail=[];p.dir=null}
   const md=p.mode,tap=p.tap;p.tap=false;if(tap)p.hit=performance.now();
   let grav=GRAV;
   if(md==='cube'&&held&&p.ground){p.v=JUMP;p.ground=false;p.spin=true}
@@ -263,10 +278,24 @@ function update(){
   if(md==='ball'&&tap&&p.ground){p.g=-p.g;p.v=0;p.ground=false}
   if(md==='spider'&&tap&&p.ground){p.g=-p.g;p.y=p.g<0?CEIL-1:0;p.v=0}
   if(md==='wave'){grav=0;p.v=held?level.speed:-level.speed}
+  if(md==='hook'){
+    grav=HOOK.grav;
+    if(tap)p.rope={x:p.x+HOOK.ahead,len:Math.hypot(HOOK.ahead,CEIL-p.y)};
+    if(p.rope&&(!held||p.x>=p.rope.x+HOOK.ahead))p.rope=null;
+  }
   const prev=p.y,px=p.x,pad=md==='wave'?.3:0;
-  p.x+=level.speed*STEP;p.v-=grav*p.g*STEP;
-  if(md==='ship')p.v=Math.max(-8,Math.min(8,p.v));
-  p.y+=p.v*STEP;p.ground=false;
+  p.x+=level.speed*STEP;
+  if(p.rope){
+    // на мотузці летимо по дузі, а швидкість зберігається після відпускання
+    p.rope.len-=HOOK.reel*STEP;
+    const y=Math.max(0,Math.min(CEIL-1,CEIL-Math.sqrt(Math.max(0,p.rope.len**2-(p.x-p.rope.x)**2))));
+    p.v=Math.max(-HOOK.max,Math.min(HOOK.max,(y-p.y)/STEP));p.y=y;
+  }else{
+    p.v-=grav*p.g*STEP;
+    if(md==='ship')p.v=Math.max(-8,Math.min(8,p.v));
+    p.y+=p.v*STEP;
+  }
+  p.ground=false;
   let floor=p.y<=0?0:null;
   if(md!=='cube'&&p.y>=CEIL-1)floor=CEIL-1;
   for(const [x,w,h] of blocks){
@@ -279,6 +308,7 @@ function update(){
   else if(md==='cube'&&p.spin)p.r=Math.min(2*Math.PI,p.r+16.2*STEP);
   if(md==='ball')p.r+=8*p.g*STEP;
   if(md==='ship')p.r=-p.v*.05;
+  if(md==='hook')p.r=p.rope?Math.atan2(p.rope.x-p.x,CEIL-p.y-.5):p.ground?0:Math.max(-.6,Math.min(.6,-p.v*.04));
   if(md==='wave'){
     const dir=p.ground?0:Math.sign(p.v);p.r=-dir*Math.PI/4;
     if(dir!==p.dir){p.dir=dir;p.trail=[...p.trail.slice(-30),[px,prev]]}
@@ -330,6 +360,12 @@ function shape(g,mode,id){
     if(v===1){poly(a,-.6,-.55,.65,0,-.6,.55);poly(b,-.35,-.25,.2,0,-.35,.25);oval(c,-.15,0,.09)}
     if(v===2){poly(a,-.55,0,0,-.5,.65,0,0,.5);poly(b,-.2,0,.05,-.22,.3,0,.05,.22);oval(c,.05,0,.08)}
     if(v===3){poly(a,-.6,-.55,.65,0,-.6,.55,-.3,.2,-.6,0,-.3,-.2);rect(c,-.2,-.07,.35,.14)}
+  }else if(mode==='hook'){
+    g.strokeStyle=c;g.lineWidth=.13;g.beginPath();g.moveTo(0,-.3);g.lineTo(0,-.7);g.arc(-.16,-.7,.16,0,Math.PI,true);g.stroke();
+    if(v===0){rect(a,-.42,-.35,.84,.84);rect(b,-.24,-.17,.48,.48);oval(c,0,.07,.11)}
+    if(v===1){oval(a,0,.08,.48);oval(c,-.17,0,.1);oval(c,.17,0,.1);rect(b,-.2,.23,.4,.09)}
+    if(v===2){poly(a,0,-.4,.52,.1,0,.6,-.52,.1);poly(b,0,-.15,.26,.1,0,.35,-.26,.1);oval(c,0,.1,.08)}
+    if(v===3){poly(a,-.3,-.35,.3,-.35,.55,.5,-.55,.5);rect(c,-.38,.12,.76,.13);oval(b,0,-.1,.14)}
   }else{
     g.strokeStyle=v===3?c:a;g.lineWidth=.1;
     for(const s of [-1,1])for(const k of v===1?[.35,.6,.85]:[.45,.8]){g.beginPath();g.moveTo(0,0);g.lineTo(s*k,-.2);g.lineTo(s*(k+.15)+Math.sin(legT+k*9+s)*(legT?.16:0),.5);g.stroke()}
@@ -379,7 +415,93 @@ function animate([a,b,c]){
   }
 }
 function text(t,y,size){g.font=`800 ${size}px system-ui,sans-serif`;g.textAlign='center';g.fillStyle='#fff';g.fillText(t,W/2,y)}
+function winterScene(cam){
+  for(let i=0;i<8;i++){const x=(((i*6.7-cam*.5)%48+48)%48-4)*S,h=S*(1.6+i%3*.6);
+    g.fillStyle='#14533c';for(let j=0;j<3;j++){g.beginPath();g.moveTo(x-h*(.45-j*.1),GY-h*j*.27);g.lineTo(x+h*(.45-j*.1),GY-h*j*.27);g.lineTo(x,GY-h*(j*.27+.48));g.fill()}
+    g.fillStyle='#ffd166';g.beginPath();g.arc(x,GY-h*1.02,S*.12,0,7);g.fill()}
+  const t=performance.now()/1000;g.fillStyle='#ffffffcc';
+  for(let i=0;i<50;i++){g.beginPath();g.arc(((i*97.3-t*20-cam*8)%W+W)%W,(i*53.7+t*(25+i%4*12))%GY,1+i%3,0,7);g.fill()}
+}
+function hat(x,y){
+  g.fillStyle='#e63946';g.beginPath();g.moveTo(x-S*.45,y);g.lineTo(x+S*.45,y);g.lineTo(x-S*.35,y-S*.6);g.fill();
+  g.fillStyle='#fff';g.fillRect(x-S*.52,y-S*.08,S*1.04,S*.16);g.beginPath();g.arc(x-S*.35,y-S*.6,S*.12,0,7);g.fill();
+}
+// де в кожного режиму голова (для 4 форм скінів): [x, y, розмір шапки]
+const HEADS={cube:[[0,-.5,1],[0,-.45,1],[0,-.5,1],[0,-.5,1]],ship:[[0,-.4,.7],[-.1,-.3,.7],[-.25,-.27,.6],[.1,-.3,.7]],
+ufo:[[0,-.5,.7],[0,-.42,.7],[0,-.64,.55],[0,-.5,.8]],ball:[[0,-.5,.8],[0,-.5,.8],[0,-.5,.8],[0,-.45,.8]],
+spider:[[0,-.35,.7],[0,-.45,.7],[0,-.56,.5],[0,-.3,.8]],wave:[[-.25,-.27,.55],[-.3,-.3,.55],[-.1,-.37,.5],[-.3,-.3,.55]],
+hook:[[0,-.35,.75],[0,-.4,.75],[0,-.37,.55],[0,-.35,.65]]};
+// контекст у центрі персонажа й повернутий на r
+function headHat(mode,v,r,flip=1){
+  let [x,y,size]=HEADS[mode][v];
+  g.save();
+  // куб і м’яч крутяться, тому їхня шапка лишається зверху
+  if(mode==='cube'||mode==='ball'){g.rotate(-r);if(mode==='cube')y*=Math.abs(Math.cos(r))+Math.abs(Math.sin(r))}
+  g.scale(1,flip);g.translate(x*S,y*S);g.scale(size,size);hat(0,0);g.restore();
+}
+function garland(){
+  const n=Math.ceil(W/90),step=W/n,t=Math.floor(performance.now()/500);
+  for(let i=0;i<n;i++){
+    g.strokeStyle='#14533c';g.lineWidth=3;g.beginPath();g.moveTo(i*step,0);g.quadraticCurveTo((i+.5)*step,34,(i+1)*step,0);g.stroke();
+    for(let j=1;j<4;j++){const k=j/4;g.fillStyle=['#ff5252','#ffd166','#5ce1e6','#3dff6e'][(i*3+j+t)%4];g.beginPath();g.arc((i+k)*step,68*k*(1-k)+6,5,0,7);g.fill()}
+  }
+}
+// небо й декорації обраного фону; t — час у секундах
+function scenery(k,t){
+  const [top,low]=BGS[k][3],sky=g.createLinearGradient(0,0,0,GY);sky.addColorStop(0,top);sky.addColorStop(1,low);
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  const wrap=(v,m)=>(v%m+m)%m,dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+  if(k==='winter')winterScene(t*2);
+  if(k==='sunset'){
+    dot(W*.72,GY-S*1.2,S*2,'#ffd166');
+    for(const [col,h,v] of [['#6b2457',2.6,6],['#3f1546',1.6,14]]){g.fillStyle=col;const w=S*6,o=wrap(-t*v,w);
+      for(let x=o-w;x<W+w;x+=w){g.beginPath();g.moveTo(x,GY);g.lineTo(x+w/2,GY-S*h);g.lineTo(x+w,GY);g.fill()}}
+  }
+  if(k==='city'){
+    const n=Math.ceil(W/(S*1.6))+2,w=S*1.6,o=wrap(-t*12,n*w);
+    for(let i=0;i<n;i++){const x=wrap(i*w+o,n*w)-w,h=S*(1.5+i*7%5*.7);g.fillStyle='#120c33';g.fillRect(x,GY-h,w*.9,h);
+      for(let a=0;a<3;a++)for(let b=0;b<Math.floor(h/S*2)-1;b++)if((i*5+a*3+b*7)%4){g.fillStyle='#ffd16699';g.fillRect(x+w*(.14+a*.25),GY-h+S*(.25+b*.5),w*.11,S*.2)}}
+    dot(W*.8,H*.16,S*.6,'#fff6c2');
+  }
+  if(k==='space'){
+    for(let i=0;i<90;i++){g.globalAlpha=.4+.6*Math.abs(Math.sin(t*2+i));dot(wrap(i*97.3-t*(8+i%3*14),W),i*53.7%GY,1+i%3*.6,'#fff')}
+    g.globalAlpha=1;dot(W*.75,H*.2,S*1.1,'#ff7a59');g.strokeStyle='#ffd166';g.lineWidth=4;g.beginPath();g.ellipse(W*.75,H*.2,S*1.9,S*.4,-.3,0,7);g.stroke();
+  }
+  if(k==='neon'){
+    g.strokeStyle='#ff4fd888';g.lineWidth=2;g.beginPath();const o=wrap(-t*S*2,S*2);
+    for(let x=o-S*2;x<W+S*2;x+=S*2){g.moveTo(x,GY*.55);g.lineTo(W/2+(x-W/2)*2.2,GY)}
+    for(let i=0;i<6;i++){const y=GY*.55+GY*.45*(i/6)**1.6;g.moveTo(0,y);g.lineTo(W,y)}
+    g.stroke();dot(W/2,GY*.55,S*1.3,'#ff4fd855');
+  }
+}
+// головне меню: фон і обраний режим зі своєю анімацією
+function drawMenu(){
+  const t=performance.now()/1000,k=menuBg(),skinId=skins[menuMode]||0,cx=Math.max(S*1.2,Math.min(S*3.5,(W-260)/2-S));
+  scenery(k,t);
+  g.fillStyle='#17102e';g.fillRect(0,GY,W,H-GY);g.fillStyle='#5ce1e6';g.fillRect(0,GY,W,3);
+  if(k==='winter'){g.fillStyle='#eef8ff';g.fillRect(0,GY,W,10);for(let x=0;x<W+40;x+=46){g.beginPath();g.ellipse(x,GY+8,30,9+x%3*3,0,0,7);g.fill()}}
+  let y=0,r=0,hit,land;const now=performance.now(),tri=v=>Math.abs((v%2+2)%2-1);
+  if(menuMode==='cube'){const q=t%1.4;if(q<.6){const u=q/.6;y=u*(1-u)*9;r=u*Math.PI}else land=now-(q-.6)*1000}
+  if(menuMode==='ship'){y=2.2+Math.sin(t*2)*1.2;r=-Math.cos(t*2)*.3}
+  if(menuMode==='ufo'){const q=t%.7/.7;y=1.6+q*(1-q)*5;hit=now-q*700}
+  if(menuMode==='ball')r=t*7;
+  if(menuMode==='wave'){const v=t*1.6;y=.6+tri(v)*3;r=(v%2+2)%2<1?Math.PI/4:-Math.PI/4}
+  if(menuMode==='hook'){const a=Math.sin(t*2.4)*.45,len=3.5,ax=cx,ay=GY-S*6,px=ax+Math.sin(a)*len*S,py=ay+Math.cos(a)*len*S;
+    y=(GY-py)/S-.5;r=-a;g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(ax,ay);g.lineTo(px,py);g.stroke();
+    g.fillStyle=MODES.hook[1];g.beginPath();g.arc(ax,ay,S*.16,0,7);g.fill()}
+  const x=menuMode==='hook'?cx+Math.sin(Math.sin(t*2.4)*.45)*3.5*S:cx+S*.5,cy=GY-(y+.5)*S;
+  if(menuMode==='wave'){
+    for(const [color,width] of [[SKINS[skinId][0],S*.28],['#fff',S*.08]]){g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.beginPath();
+      for(let d=4;d>=0;d-=.05)g.lineTo(x-d*S,GY-(1.1+tri((t-d/4)*1.6)*3)*S);g.stroke()}
+  }
+  const real=p;p={mode:menuMode,x:t*3,r,g:1,hit,land};
+  g.save();g.translate(x,cy);g.rotate(r);animate(SKINS[skinId]);g.save();g.scale(S,S);art(g,menuMode,skinId);legT=0;g.restore();
+  if(k==='winter')headHat(menuMode,skinId%4,r);
+  g.restore();p=real;
+  if(k==='winter')garland();
+}
 function draw(){
+  if(state==='menu'&&!menu.classList.contains('levels'))return drawMenu();
   const cam=p.x-3,X=x=>(x-cam)*S,Y=y=>GY-y*S;
   const sky=g.createLinearGradient(0,0,0,GY);// взимку меню прикрашене, хоч який рівень за ним
   const deco=state==='menu'&&[11,0].includes(new Date().getMonth());
@@ -388,11 +510,7 @@ function draw(){
   g.fillStyle='#ffffff14';
   for(let i=0;i<12;i++){const x=((i*5.3-cam*.3)%40+40)%40-4;g.beginPath();g.arc(x*S,GY-(1+i*3%5)*S,S*(.3+i%3*.3),0,7);g.fill()}
   if(level.snow||deco){
-    for(let i=0;i<8;i++){const x=(((i*6.7-cam*.5)%48+48)%48-4)*S,h=S*(1.6+i%3*.6);
-      g.fillStyle='#14533c';for(let j=0;j<3;j++){g.beginPath();g.moveTo(x-h*(.45-j*.1),GY-h*j*.27);g.lineTo(x+h*(.45-j*.1),GY-h*j*.27);g.lineTo(x,GY-h*(j*.27+.48));g.fill()}
-      g.fillStyle='#ffd166';g.beginPath();g.arc(x,GY-h*1.02,S*.12,0,7);g.fill()}
-    const t=performance.now()/1000;g.fillStyle='#ffffffcc';
-    for(let i=0;i<50;i++){g.beginPath();g.arc(((i*97.3-t*20-cam*8)%W+W)%W,(i*53.7+t*(25+i%4*12))%GY,1+i%3,0,7);g.fill()}
+    winterScene(cam);
   }
   g.fillStyle='#17102e';g.fillRect(0,GY,W,H-GY);
   g.fillStyle='#5ce1e6';g.fillRect(0,GY,W,3);
@@ -426,22 +544,19 @@ function draw(){
     for(const [color,width] of [[col,S*.28],['#fff',S*.08]]){g.strokeStyle=color;g.lineWidth=width;g.beginPath();
       for(const [x,y] of p.trail)g.lineTo(X(x+.5),Y(y+.5));g.lineTo(X(p.x+.5),Y(p.y+.5));g.stroke()}
   }
+  if(p.rope&&state!=='dead'&&state!=='edit'){
+    const x=X(p.rope.x+.5),y=Y(CEIL);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(X(p.x+.5),Y(p.y+.5));g.lineTo(x,y);g.stroke();
+    g.fillStyle=MODES.hook[1];g.beginPath();g.arc(x,y,S*.16,0,7);g.fill();
+  }
   if(state!=='dead'&&state!=='edit'){
     g.save();g.translate(X(p.x+.5),Y(p.y+.5));g.rotate(p.r);
-    animate(SKINS[skins[p.mode]||0]);g.scale(S,S*p.g);art(g,p.mode,skins[p.mode]||0);legT=0;
+    animate(SKINS[skins[p.mode]||0]);g.save();g.scale(S,S*p.g);art(g,p.mode,skins[p.mode]||0);legT=0;g.restore();
+    // у новорічних рівнях персонаж у шапці
+    if(level.snow||deco)headHat(p.mode,(skins[p.mode]||0)%4,p.r,p.g);
     g.restore();
   }
   if(deco){
-    // шапка на персонажі
-    const x=X(p.x+.5),y=Y(p.y+1);
-    g.fillStyle='#e63946';g.beginPath();g.moveTo(x-S*.45,y);g.lineTo(x+S*.45,y);g.lineTo(x-S*.35,y-S*.6);g.fill();
-    g.fillStyle='#fff';g.fillRect(x-S*.52,y-S*.08,S*1.04,S*.16);g.beginPath();g.arc(x-S*.35,y-S*.6,S*.12,0,7);g.fill();
-    // гірлянда вгорі
-    const n=Math.ceil(W/90),step=W/n,t=Math.floor(performance.now()/500);
-    for(let i=0;i<n;i++){
-      g.strokeStyle='#14533c';g.lineWidth=3;g.beginPath();g.moveTo(i*step,0);g.quadraticCurveTo((i+.5)*step,34,(i+1)*step,0);g.stroke();
-      for(let j=1;j<4;j++){const k=j/4;g.fillStyle=['#ff5252','#ffd166','#5ce1e6','#3dff6e'][(i*3+j+t)%4];g.beginPath();g.arc((i+k)*step,68*k*(1-k)+6,5,0,7);g.fill()}
-    }
+    garland();
   }
   if(state==='dead')boom(g,death,X(p.x+.5),Y(p.y+.5),S,Math.min(1,(performance.now()-p.died)/600),SKINS[skins[p.mode]||0]);
   if(state!=='menu'&&state!=='edit'){
@@ -518,6 +633,16 @@ function soundButton(row,k){
   b.append(T(label),document.createElement('br'),have?T(on?'Обрано':'Обрати'):`${c} ${L('мон.','coins')}${gm?` + ${gm} ${L('гем.','gems')}`:''}`);
   b.setAttribute('aria-pressed',on);if(poor)b.style.opacity=.55;
 }
+// натискання купує (якщо треба) і вибирає фон
+function bgButton(row,k){
+  const [c,gm]=bgPrice(k),have=hasBg(k),on=menuBg()===k,poor=!have&&(coins<c||gems<gm);
+  const b=btn(row,'',()=>{
+    if(!have){if(poor)return;coins-=c;gems-=gm;bought.push('bg:'+k)}
+    bg=k;save();screen('bg')}),sw=document.createElement('span');
+  sw.style.cssText=`width:72px;height:44px;border-radius:8px;display:block;margin:0 auto 4px;background:linear-gradient(${BGS[k][3].join()})`;
+  b.append(sw,T(BGS[k][0]),document.createElement('br'),have?(on?T('Обрано'):bgPrice(k)[0]?T('Обрати'):L('Безкоштовно','Free')):`${c} ${L('мон.','coins')}${gm?` + ${gm} ${L('гем.','gems')}`:''}`);
+  b.setAttribute('aria-pressed',on);if(poor)b.style.opacity=.55;
+}
 function screen(name){
   view.textContent='';
   menu.classList.toggle('levels',name==='levels');
@@ -535,7 +660,22 @@ function screen(name){
     box('','Налаштування');
     btn(view,L('Звук: ','Sound: ')+(sound?L('увімк.','on'):L('вимк.','off')),()=>{sound=!sound;save();screen('settings')},'big');
     btn(view,L('Мова: Українська','Language: English'),()=>{lang=lang==='en'?'uk':'en';save();translate();screen('settings')},'big');
+    btn(view,'Фон',()=>screen('bg'),'big');
     btn(view,'← Назад',()=>screen('other'),'back');return}
+  if(name==='bg'){
+    box('',`${T('Фон')}. ${L('Монети','Coins')}: ${coins}, ${L('геми','gems')}: ${gems}`);
+    const row=box('row');Object.keys(BGS).forEach(k=>bgButton(row,k));
+    btn(view,'Режими',()=>screen('bgmode'),'big');
+    btn(view,'← Назад',()=>screen('settings'),'back');return}
+  if(name==='bgmode'){
+    box('','Режим у меню');const row=box('row');
+    for(const [mode,[label]] of Object.entries(MODES)){
+      const b=btn(row,'',()=>{menuMode=mode;save();screen('bgmode')}),cv=document.createElement('canvas');
+      cv.width=cv.height=132;cv.style.cssText='width:56px;height:56px;display:block;margin:auto';
+      const q=cv.getContext('2d');q.translate(66,72);q.scale(54,54);art(q,mode,skins[mode]||0);
+      b.append(cv,T(label));b.setAttribute('aria-pressed',menuMode===mode);
+    }
+    btn(view,'← Назад',()=>screen('bg'),'back');return}
   if(name==='train'){
     box('','Обери стиль');const row=box('row');
     for(const [mode,[label]] of Object.entries(MODES))btn(row,label,()=>screen('train:'+mode),'big');
