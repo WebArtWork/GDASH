@@ -183,8 +183,9 @@ const EN={'Легко':'Easy','Нормально':'Normal','Середньо':'
 'Важкий':'Hard','Дуже важкий':'Very hard','Жорсткий':'Brutal','Продовжити':'Resume','Почати спочатку':'Restart','Меню':'Menu','Поставити':'Place',
 'Прибрати':'Remove','Тут старт':'Start here','Пауза':'Paused','Блок':'Block','Шип':'Spike','Блок зверху':'Ceiling block','Шип зверху':'Ceiling spike',
 'Зірка':'Star','Кристал':'Crystal','Ліхтар':'Lamp','Ялинка':'Tree','Ланцюг':'Chain','Стрілка':'Arrow','Стерти':'Erase',
-'Смерть':'Death','Звук смерті':'Death sound','Стандартний':'Classic','Без звуку':'Silent','Писк':'Squeak','Лазер':'Laser','Сумний':'Sad','Грім':'Thunder','Перемога?':'Victory?','Без ефекту':'No effect','Уламки':'Shards','Вибух':'Explosion','Кільця':'Rings','Спалах':'Flash','Пікселі':'Pixels'};
-let lang='uk',death='none',dsound='classic',bg='',menuMode='cube';
+'Смерть':'Death','Звук смерті':'Death sound','Стандартний':'Classic','Без звуку':'Silent','Писк':'Squeak','Лазер':'Laser','Сумний':'Sad','Грім':'Thunder','Перемога?':'Victory?','Без ефекту':'No effect','Уламки':'Shards','Вибух':'Explosion','Кільця':'Rings','Спалах':'Flash','Пікселі':'Pixels',
+'Брелоки':'Keychains','Як виглядає смерть':'Death effect','Музика меню':'Menu music','Вимкнено':'Off','❄ Щедрик':'❄ Carol of the Bells','❄ Дзвіночки':'❄ Jingle Bells','Спокійна':'Calm','Весела':'Cheerful','Зоряна':'Starry','Без брелока':'No keychain','Зірка':'Star','Серце':'Heart','Дзвіночок':'Bell','Конюшина':'Clover','Ключ':'Key','Череп':'Skull'};
+let lang='uk',death='none',dsound='classic',charmId='none',menuSong='off',bg='',menuMode='cube';
 // фони головного меню: назва, монети, геми, небо
 const BGS={purple:['Фіолетовий',0,0,['#231942','#a44a76']],blue:['Синій',0,0,['#06122e','#3d6fb8']],winter:['Зима',150,5,['#0b1d44','#5f8fc4']],
 sunset:['Захід сонця',100,0,['#3b1053','#ff8a4c']],city:['Нічне місто',200,5,['#070b1f','#3b2a6e']],space:['Космос',300,10,['#02020a','#1a0f3d']],neon:['Неон',400,20,['#12002b','#3a0057']]};
@@ -199,12 +200,12 @@ let ac,sound=true,beat=0,nextNote=0,skin=0;
 const SKINS=[['#5ce1e6','#231942','#ffd166'],['#ff6b4a','#4a0d1f','#ffe08a'],['#a8f04a','#143d2b','#ffffff'],['#b388ff','#2a1260','#ffffff'],['#ffd23f','#7a4a00','#fff6c2'],['#e8fbff','#3a7bd5','#0b2a4a'],['#ff4f81','#2b0716','#ffe3ec'],['#2b2b3a','#00f5d4','#ff3860']];
 const NAMES=['Бірюза','Лава','Лайм','Фіалка','Золото','Крига'];
 let coins=0,gems=0,items=[],owned=[0,1,2],bests=LEVELS.map(()=>0),skins={},tab="cube",page=0,bought=[],practice=false,cps=[],cpTime=0;
-try{const d=JSON.parse(localStorage.getItem('gdash-save'));if(d){coins=d.coins||0;gems=d.gems||0;owned=d.owned||owned;bests=d.v===9&&d.bests||bests;skins=d.skins||{};lang=d.lang||lang;bg=d.bg||bg;menuMode=d.menuMode||menuMode;sound=d.sound??sound;death=d.death||death;dsound=d.dsound||dsound;bests[MAIN]=bests[MAIN+1]=0;(d.ex||[]).forEach(([id,pct],i)=>{if(LEVELS[MAIN+i].id===id)bests[MAIN+i]=pct});bought=d.bought||Object.entries(skins).filter(([,v])=>v).map(([k,v])=>k+':'+v)}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem('gdash-save'));if(d){coins=d.coins||0;gems=d.gems||0;owned=d.owned||owned;bests=d.v===9&&d.bests||bests;skins=d.skins||{};lang=d.lang||lang;bg=d.bg||bg;menuMode=d.menuMode||menuMode;sound=d.sound??sound;death=d.death||death;dsound=d.dsound||dsound;charmId=d.charmId||charmId;menuSong=d.menuSong||menuSong;bests[MAIN]=bests[MAIN+1]=0;(d.ex||[]).forEach(([id,pct],i)=>{if(LEVELS[MAIN+i].id===id)bests[MAIN+i]=pct});bought=d.bought||Object.entries(skins).filter(([,v])=>v).map(([k,v])=>k+':'+v)}}catch(e){}
 if(!SKINS[skin])skin=0;
-function save(){try{localStorage.setItem('gdash-save',JSON.stringify({v:9,bg,menuMode,lang,sound,death,dsound,ex:[0,1].map(i=>[LEVELS[MAIN+i].id,bests[MAIN+i]||0]),bought,skins,coins,gems,owned,bests,skin}))}catch(e){}}
+function save(){try{localStorage.setItem('gdash-save',JSON.stringify({v:9,charmId,menuSong,bg,menuMode,lang,sound,death,dsound,ex:[0,1].map(i=>[LEVELS[MAIN+i].id,bests[MAIN+i]||0]),bought,skins,coins,gems,owned,bests,skin}))}catch(e){}}
 function earn(n){if(level.custom||level.train)return;coins+=n;bests[li]=best;save()}
 
-function reset(){p={x:0,y:0,v:0,r:0,ground:true,mode:level.mode||'cube',g:1,tap:false};beat=0;nextNote=0;
+function reset(){p={x:0,y:0,v:0,r:0,ground:true,mode:level.mode||'cube',g:1,tap:false,trail:[],dir:null};beat=0;nextNote=0;
   items=level.custom||level.train?[]:place()}
 function place(){
   const list=[],modeAt=x=>level.portals.reduce((m,[px,n])=>px<=x?n:m,'cube');
@@ -254,6 +255,26 @@ function music(dt){
   if(level.snow&&beat%2)note(4200,.05,'square',.012);
   beat++;
 }
+// музика головного меню: назва і доріжка в тому ж форматі, що й у рівнів
+const MENU_SONGS={off:['Вимкнено'],
+shchedryk:['❄ Щедрик',['.2',...WINTER[1].slice(1)]],
+jingle:['❄ Дзвіночки',['.2',...WINTER[0].slice(1)]],
+calm:['Спокійна',['.34','triangle',8,'E5 . G5 . B4 . . . C5 . E5 . G4 . . . A4 . C5 . E5 . D5 . B4 . D5 . G4 . . .','C2 A1 F1 G1']],
+happy:['Весела',['.2','square',8,'C5 E5 G5 . A5 G5 E5 . F5 A5 G5 . E5 . C5 . D5 F5 A5 . G5 F5 D5 . E5 G5 C6 . B4 . D5 .','C2 F1 D2 G1']],
+stars:['Зоряна',['.3','sine',8,'A4 . E5 . C5 . B4 . G4 . D5 . B4 . A4 . F4 . C5 . A4 . G4 . E4 . B4 . G#4 . . .','A1 G1 F1 E2']]};
+let menuBeat=0,menuNext=0;
+function menuMusic(dt){
+  const track=MENU_SONGS[menuSong]?.[1];
+  // браузер дозволяє звук лише після першого дотику
+  if(!track||!ac||!sound)return;
+  const [step,type,bar,mel,low]=track;
+  menuNext-=dt;if(menuNext>0)return;menuNext=+step;
+  const notes=mel.split(' '),lows=low.split(' '),n=notes[menuBeat%notes.length];
+  if(menuBeat%bar===0)note(freq(lows[Math.floor(menuBeat/bar)%lows.length])*2,+step*bar*.8,'triangle',.12);
+  if(n!=='.')note(freq(n),+step*1.8,type,type==='square'?.03:.1);
+  menuBeat++;
+}
+addEventListener('pointerdown',()=>{if(menuSong!=='off'&&sound)try{ac=ac||new AudioContext();ac.resume()}catch(e){}},true);
 function press(){
   if(state==='menu'||state==='pause'||state==='win'||state==='edit')return;
   held=true;if(state==='play')p.tap=true;
@@ -278,17 +299,22 @@ function deathNoise(k){
 }
 function die(){
   p.died=performance.now();
+  // якщо з автоматичного чекпоінта тричі одразу гинеш, він невдалий: прибираємо
+  const cp=practice&&cps[cps.length-1];
+  if(cp&&cp.auto&&p.x-cp.x<level.speed*.6&&++cp.fails>=3)cps.pop();
   state='dead';tries++;if(!practice)earn(Math.floor(p.x/END*10));deathNoise(dsound);
   // у дуелі лише одна спроба
   if(duel){finishDuel();setTimeout(()=>{if(state==='dead'){state='win';showPause(true)}},600);return}
   setTimeout(()=>{if(state==='dead'){respawn();state='play'}},600);
 }
-// чекпоінт ставиться лише там, де попереду вільно
+// чекпоінт ставиться лише там, де попереду вільно (3 клітинки, щоб встигнути зреагувати)
 function safe(){
-  const x=p.x,clear=![...spikes,...level.tops].some(s=>s>x-1&&s<x+5)&&![...blocks,...level.roofs].some(([bx,w])=>bx+w>x-1&&bx<x+5);
-  return clear&&!p.rope&&(flies(p.mode)&&p.mode!=='hook'&&p.mode!=='lasso'?p.y>1&&p.y<4:p.ground);
+  const x=p.x,m=p.mode,clear=![...spikes,...level.tops].some(s=>s>x-.7&&s<x+3)&&![...blocks,...level.roofs].some(([bx,w])=>bx+w>x&&bx<x+3.5);
+  // літак, НЛО та хвиля — у повітрі, гак — ще й у польоті між зачепами, решта — на опорі
+  const air=m==='ship'||m==='ufo'||m==='wave';
+  return clear&&!p.rope&&(air?p.y>1.5&&p.y<3.5:p.ground||(m==='hook'&&p.y>.5&&p.y<3.5));
 }
-function checkpoint(){cps.push({...p,v:flies(p.mode)?0:p.v,tap:false,rope:null,trail:[],dir:null});cpTime=0}
+function checkpoint(auto){cps.push({...p,v:flies(p.mode)?0:p.v,tap:false,rope:null,trail:[],dir:null,auto:!!auto,fails:0});cpTime=0}
 function respawn(){reset();cpTime=0;if(practice&&cps.length)p={...cps[cps.length-1]}}
 function update(){
   for(const [x,mode] of level.portals)if(p.x<x&&p.x+level.speed*STEP>=x){p.mode=mode;p.g=1;p.v*=.3;p.r=0;p.rope=null;p.trail=[];p.dir=null}
@@ -346,7 +372,7 @@ function update(){
   if(spikes.some(x=>hit(x)&&p.y<.6)||level.tops.some(x=>hit(x)&&p.y+1>CEIL-.6))return die();
   for(const it of items){if(!practice&&!it.got&&Math.abs(p.x-it.x)<.8&&Math.abs(p.y+.5-it.y)<.8){it.got=true;if(it.gem)gems++;else coins++}}
   if(!practice||level.train)best=Math.max(best,Math.min(100,Math.floor(p.x/END*100)));
-  if(practice&&(cpTime+=STEP)>1.2&&safe())checkpoint();
+  if(practice&&(cpTime+=STEP)>1.2&&safe())checkpoint(true);
   if(p.x>=END){state='win';if(!practice){best=100;earn(level.reward)}finishDuel();showPause(true)}
 }
 // усі скіни намальовані в клітинках: центр (0,0), куб від -0.5 до 0.5
@@ -462,6 +488,38 @@ const HEADS={cube:[[0,-.5,1],[0,-.45,1],[0,-.5,1],[0,-.5,1]],ship:[[0,-.4,.7],[-
 ufo:[[0,-.5,.7],[0,-.42,.7],[0,-.64,.55],[0,-.5,.8]],ball:[[0,-.5,.8],[0,-.5,.8],[0,-.5,.8],[0,-.45,.8]],
 spider:[[0,-.35,.7],[0,-.45,.7],[0,-.56,.5],[0,-.3,.8]],wave:[[-.25,-.27,.55],[-.3,-.3,.55],[-.1,-.37,.5],[-.3,-.3,.55]],
 hook:[[0,-.35,.75],[0,-.4,.75],[0,-.37,.55],[0,-.35,.65]],lasso:[[0,-.35,.75],[0,-.4,.75],[0,-.37,.55],[0,-.35,.65]]};
+// брелоки: назва, монети, геми
+const CHARMS={none:['Без брелока',0,0],star:['Зірка',50,0],heart:['Серце',100,0],bell:['Дзвіночок',150,5],clover:['Конюшина',200,5],key:['Ключ',250,10],skull:['Череп',400,20]};
+const hasCharm=k=>k==='none'||bought.includes('charm:'+k);
+// брелок на ланцюжку: (x,y) — центр персонажа, u — клітинка, lean — наскільки відхиляється назад
+function drawCharm(g,k,x,y,u,r,flip,lean){
+  if(k==='none'||!CHARMS[k])return;
+  const ax=x-Math.cos(r)*u*.4,ay=y-Math.sin(r)*u*.4,a=lean+Math.sin(performance.now()/170)*.22;
+  const ex=ax-Math.sin(a)*u*.42,ey=ay+Math.cos(a)*u*.42*flip;
+  g.save();g.shadowColor='#17102e';g.shadowBlur=u*.12;g.strokeStyle='#fff';g.lineWidth=u*.04;g.beginPath();g.moveTo(ax,ay);g.lineTo(ex,ey);g.stroke();
+  g.translate(ex,ey);g.scale(u*.2,u*.2);
+  const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+  const poly=(col,...n)=>{g.fillStyle=col;g.beginPath();g.moveTo(n[0],n[1]);for(let i=2;i<n.length;i+=2)g.lineTo(n[i],n[i+1]);g.fill()};
+  if(k==='star')poly('#ffd166',...[...Array(10)].flatMap((_,i)=>{const t=i*Math.PI/5,d=i%2?.45:1.1;return[Math.sin(t)*d,-Math.cos(t)*d]}));
+  if(k==='heart'){dot(-.42,-.2,.52,'#ff4f81');dot(.42,-.2,.52,'#ff4f81');poly('#ff4f81',-.9,0,0,1,.9,0,0,-.3)}
+  if(k==='bell'){dot(0,-.2,.6,'#ffc83d');poly('#ffc83d',-.6,-.2,.6,-.2,.95,.6,-.95,.6);dot(0,.82,.24,'#fff')}
+  if(k==='clover'){for(const [x,y] of [[0,-.5],[-.5,.1],[.5,.1],[0,.45]])dot(x,y,.45,'#3dff6e');dot(0,0,.18,'#14803c')}
+  if(k==='key'){g.strokeStyle='#5ce1e6';g.lineWidth=.3;g.beginPath();g.arc(0,-.45,.45,0,7);g.moveTo(0,0);g.lineTo(0,1.2);g.moveTo(0,.7);g.lineTo(.45,.7);g.moveTo(0,1.1);g.lineTo(.45,1.1);g.stroke()}
+  if(k==='skull'){dot(0,-.15,.8,'#f4f1ff');g.fillStyle='#f4f1ff';g.fillRect(-.45,.3,.9,.55);dot(-.32,-.1,.23,'#17102e');dot(.32,-.1,.23,'#17102e');g.fillStyle='#17102e';for(const x of [-.17,.11])g.fillRect(x,.55,.07,.3)}
+  g.restore();
+}
+// натискання купує (якщо треба) і чіпляє брелок
+function charmButton(row,k){
+  const [label,c,gm]=CHARMS[k],have=hasCharm(k),on=charmId===k,poor=!have&&(coins<c||gems<gm);
+  const b=btn(row,'',()=>{
+    if(!have){if(poor)return;coins-=c;gems-=gm;bought.push('charm:'+k)}
+    charmId=k;save();screen('skins')}),cv=document.createElement('canvas'),x=cv.getContext('2d');
+  cv.width=cv.height=132;cv.style.cssText='width:56px;height:56px;display:block;margin:auto';
+  // у кнопці брелок великим планом, без брелока — сам куб
+  if(k==='none'){x.translate(66,66);x.scale(64,64);art(x,'cube',skins.cube||0)}else drawCharm(x,k,138,0,180,0,1,0);
+  b.append(cv,T(label),document.createElement('br'),have?T(on?'Обрано':'Обрати'):`${c} ${L('мон.','coins')}${gm?` + ${gm} ${L('гем.','gems')}`:''}`);
+  b.setAttribute('aria-pressed',on);if(poor)b.style.opacity=.55;
+}
 // контекст у центрі персонажа й повернутий на r
 function headHat(mode,v,r,flip=1){
   let [x,y,size]=HEADS[mode][v];
@@ -529,6 +587,7 @@ function drawMenu(){
   g.save();g.translate(x,cy);g.rotate(r);animate(SKINS[skinId]);g.save();g.scale(S,S);art(g,menuMode,skinId);legT=0;g.restore();
   if(k==='winter')headHat(menuMode,skinId%4,r);
   g.restore();p=real;
+  drawCharm(g,charmId,x,cy,S,r,1,.3);
   if(k==='winter')garland();
 }
 function draw(){
@@ -588,6 +647,7 @@ function draw(){
     // у новорічних рівнях персонаж у шапці
     if(level.snow||deco)headHat(p.mode,(skins[p.mode]||0)%4,p.r,p.g);
     g.restore();
+    drawCharm(g,charmId,X(p.x+.5),Y(p.y+.5),S,p.r,p.g,.9);
   }
   if(deco){
     garland();
@@ -607,6 +667,7 @@ function draw(){
 }
 function loop(t){
   const dt=Math.min(.05,(t-last)/1000||0);last=t;
+  if(state==='menu')menuMusic(dt);
   if(state==='play'){music(dt);acc+=dt;while(acc>=STEP&&state==='play'){update();acc-=STEP}}else acc=0;
   draw();requestAnimationFrame(loop);
 }
@@ -630,6 +691,16 @@ function deals(i){
   while(out.length<5){seed=(seed*48271+12345)%2147483647;out.push(...all.splice(seed%all.length,1))}
   return out;
 }
+// по два ефекти смерті та два звуки зі знижкою, змінюються разом зі скінами
+function deathDeals(i){
+  const now=new Date(),day=Math.floor((now-now.getTimezoneOffset()*6e4)/864e5);
+  let seed=[day,Math.floor((day+3)/7),now.getFullYear()*12+now.getMonth()][i]*53+i*389+7;
+  return[Object.keys(DEATHS),Object.keys(DSOUNDS)].map((keys,j)=>{
+    const all=keys.filter(k=>j?DSOUNDS[k][1]:DEATH_PRICE[k][0]),out=[];
+    while(out.length<2){seed=(seed*48271+12345)%2147483647;out.push(...all.splice(seed%all.length,1))}
+    return out;
+  });
+}
 function skinButton(row,name,mode,v,off){
   const key=mode+':'+v,have=!v||bought.includes(key),[c,gm]=PRICE[v].map(n=>Math.round(n*(100-off)/100)),on=(skins[mode]||0)===v;
   const b=btn(row,'',()=>{
@@ -652,22 +723,22 @@ function train(mode,i){
 // ціна ефекту смерті: [монети, геми]
 const DEATH_PRICE={none:[0,0],shards:[50,0],boom:[100,0],rings:[150,5],flash:[250,10],pixels:[400,25]};
 const hasDeath=k=>k==='none'||bought.includes('death:'+k);
-function deathButton(row,k,label){
-  const [c,gm]=DEATH_PRICE[k],have=hasDeath(k),on=death===k,poor=!have&&(coins<c||gems<gm);
+function deathButton(row,k,label,name='skins',off=0){
+  const [c,gm]=DEATH_PRICE[k].map(n=>Math.round(n*(100-off)/100)),have=hasDeath(k),on=death===k,poor=!have&&(coins<c||gems<gm);
   const b=btn(row,'',()=>{
     if(!have){if(poor)return;coins-=c;gems-=gm;bought.push('death:'+k)}
-    death=k;save();screen('skins')}),cv=document.createElement('canvas');
+    death=k;save();screen(name)}),cv=document.createElement('canvas');
   cv.width=cv.height=132;cv.style.cssText='width:56px;height:56px;display:block;margin:auto';
   boom(cv.getContext('2d'),k,66,66,34,.4,SKINS[skins.cube||0]);
   b.append(cv,T(label),document.createElement('br'),have?T(on?'Обрано':'Обрати'):`${c} ${L('мон.','coins')}${gm?` + ${gm} ${L('гем.','gems')}`:''}`);
   b.setAttribute('aria-pressed',on);if(poor)b.style.opacity=.55;
 }
 // натискання купує (якщо треба), вибирає і дає послухати
-function soundButton(row,k){
-  const [label,c,gm]=DSOUNDS[k],have=!c||bought.includes('dsound:'+k),on=dsound===k,poor=!have&&(coins<c||gems<gm);
+function soundButton(row,k,name='skins',off=0){
+  const [label,full,fullGems]=DSOUNDS[k],[c,gm]=[full,fullGems].map(n=>Math.round(n*(100-off)/100)),have=!full||bought.includes('dsound:'+k),on=dsound===k,poor=!have&&(coins<c||gems<gm);
   const b=btn(row,'',()=>{
     if(!have){if(poor)return;coins-=c;gems-=gm;bought.push('dsound:'+k)}
-    dsound=k;save();try{ac=ac||new AudioContext();ac.resume()}catch(e){}deathNoise(k);screen('skins')});
+    dsound=k;save();try{ac=ac||new AudioContext();ac.resume()}catch(e){}deathNoise(k);screen(name)});
   b.append(T(label),document.createElement('br'),have?T(on?'Обрано':'Обрати'):`${c} ${L('мон.','coins')}${gm?` + ${gm} ${L('гем.','gems')}`:''}`);
   b.setAttribute('aria-pressed',on);if(poor)b.style.opacity=.55;
 }
@@ -886,8 +957,15 @@ function screen(name){
     btn(view,L('Звук: ','Sound: ')+(sound?L('увімк.','on'):L('вимк.','off')),()=>{sound=!sound;save();screen('settings')},'big');
     btn(view,L('Мова: Українська','Language: English'),()=>{lang=lang==='en'?'uk':'en';save();translate();screen('settings')},'big');
     btn(view,'Фон',()=>screen('bg'),'big');
+    btn(view,'Музика меню',()=>screen('menumusic'),'big');
     if(me)btn(view,'Вийти з акаунта',logout,'big');
     btn(view,'← Назад',()=>screen('other'),'back');return}
+  if(name==='menumusic'){
+    box('','Музика меню');const row=box('row');
+    for(const [k,[label]] of Object.entries(MENU_SONGS))btn(row,label,()=>{
+      menuSong=k;menuBeat=0;menuNext=0;if(k!=='off')sound=true;save();
+      try{ac=ac||new AudioContext();ac.resume()}catch(e){}screen('menumusic')}).setAttribute('aria-pressed',menuSong===k);
+    btn(view,'← Назад',()=>screen('settings'),'back');return}
   if(name==='bg'){
     box('',`${T('Фон')}. ${L('Монети','Coins')}: ${coins}, ${L('геми','gems')}: ${gems}`);
     const row=box('row');Object.keys(BGS).forEach(k=>bgButton(row,k));
@@ -915,10 +993,12 @@ function screen(name){
   const tabs=box('row');
   if(name==='skins'){
     for(const [mode,[label]] of Object.entries(MODES))btn(tabs,label,()=>{tab=mode;screen('skins')}).setAttribute('aria-pressed',tab===mode);
+    btn(tabs,'Брелоки',()=>{tab='charm';screen('skins')}).setAttribute('aria-pressed',tab==='charm');
     btn(tabs,'Смерть',()=>{tab='death';screen('skins')}).setAttribute('aria-pressed',tab==='death');
     btn(tabs,'Звук смерті',()=>{tab='dsound';screen('skins')}).setAttribute('aria-pressed',tab==='dsound');
     const row=box('row');
     if(tab==='death')Object.entries(DEATHS).forEach(([k,label])=>deathButton(row,k,label));
+    else if(tab==='charm')Object.keys(CHARMS).forEach(k=>charmButton(row,k));
     else if(tab==='dsound')Object.keys(DSOUNDS).forEach(k=>soundButton(row,k));
     else PRICE.forEach((pr,v)=>skinButton(row,name,tab,v,0));
   }else{
@@ -926,6 +1006,9 @@ function screen(name){
     const [,off,hint]=SHOP[page];box('',`${L('Знижка','Sale')} ${off}%. ${T(hint)}`);
     const row=box('row');
     deals(page).forEach(([mode,v])=>skinButton(row,name,mode,v,off));
+    const [effects,sounds]=deathDeals(page);
+    box('','Як виглядає смерть');const looks=box('row');effects.forEach(k=>deathButton(looks,k,DEATHS[k],name,off));
+    box('','Звук смерті');const noises=box('row');sounds.forEach(k=>soundButton(noises,k,name,off));
   }
   btn(view,'← Назад',()=>screen('main'),'back');
 }
@@ -962,6 +1045,7 @@ function translate(){
   for(const id of ['resume','again','tomenu','cpadd','cpdel','edback','edplay']){const e=document.getElementById(id);e.dataset.uk=e.dataset.uk||e.textContent;e.textContent=T(e.dataset.uk)}
 }
 if(!DEATH_PRICE[death]||!hasDeath(death))death='none';
+if(!CHARMS[charmId]||!hasCharm(charmId))charmId='none';
 screen('main');connect();
 const pause=document.getElementById('pause'),resume=document.getElementById('resume');
 let was='play';
