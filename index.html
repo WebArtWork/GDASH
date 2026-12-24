@@ -98,7 +98,7 @@ const c=document.getElementById('c'),g=c.getContext('2d');
 // блоки: x, ширина, висота
 // name, diff, speed, spikes in a row, cube gap, flip gap, air gap, section length, modes
 function build([name,diff,speed,max,gap,flip,air,len,modes,sky,seed=0,wave=8,tall=2,wtall=3],i){
-  const spikes=[],tops=[],blocks=[],roofs=[],portals=[];let x=14,k=seed;
+  const spikes=[],tops=[],blocks=[],roofs=[],portals=[],anchors=[];let x=14,k=seed;
   const row=(a,n)=>{for(let q=0;q<n;q++)a.push(x+q)};
   modes.split(' ').forEach((mode,j)=>{
     if(j){portals.push([x,mode]);x+=11}
@@ -111,6 +111,11 @@ function build([name,diff,speed,max,gap,flip,air,len,modes,sky,seed=0,wave=8,tal
         const low=k%2;(low?blocks:roofs).push([x,2,tall]);if(i>1)row(low?tops:spikes,2);if(k%3===0)tops.push(x+(air>>1));x+=air
       }else if(mode==='wave'){
         (k%2?blocks:roofs).push([x,1,wtall]);x+=wave
+      }else if(mode==='lasso'){
+        // яму чи стовп можна перелетіти лише зачепившись за кільце перед ними
+        anchors.push([x,4]);
+        if(k%2){const n=2+max;row(spikes,n-1);x+=1;if(i>1)tops.push(x+n+2,x+n+3);x+=n+air+1}
+        else{blocks.push([x+1,2,tall]);x+=air+6}
       }else if(mode==='hook'){
         // довга яма з шипів або стовп: перелетіти можна лише на гаку
         // шипи зверху не дають злітати надто високо
@@ -120,16 +125,16 @@ function build([name,diff,speed,max,gap,flip,air,len,modes,sky,seed=0,wave=8,tal
     }
     x+=2;
   });
-  return{name:`${i+1}. ${name}`,diff,speed,sky,spikes,tops,blocks,roofs,portals,end:x+8,reward:20+i*30}
+  return{name:`${i+1}. ${name}`,diff,speed,sky,spikes,tops,blocks,roofs,portals,anchors,end:x+8,reward:20+i*30}
 }
 const LEVELS=[
 ['Легко','★',9,2,7,7,11,32,'cube ship cube',['#231942','#a44a76'],0,9,2.4,3.2],
 ['Нормально','★★',10,2,6,6,10,36,'cube ball cube ship',['#04263b','#1b8a8f'],0,9,2.6,3.4],
-['Середньо','★★★',10.5,3,6,6,10,40,'cube wave ufo cube hook ball ship',['#0d2b1a','#4c9a4a'],0,8,2.8,3.5],
-['Важко','★★★★',11,3,5,5,9,44,'cube wave ship hook spider cube ufo',['#2b1a05','#c98a2d'],0,8,3,3.6],
-['Експерт','★★★★★',12,3,5,5,9,50,'cube wave ball ufo hook cube spider ship',['#1b0b3a','#6a3fd0'],0,7,3.1,3.8],
-['Демон','★★★★★★',12.5,3,4,4,8,56,'cube wave ship ball hook spider ufo cube',['#2b0505','#b3242f'],0,7,3.3,3.9],
-['Безуміє','★★★★★★★',13.5,4,4,4,8,62,'cube wave spider ship hook ball ufo spider cube',['#050505','#8a1d7a'],0,7,3.4,4]].map(build);
+['Середньо','★★★',10.5,3,6,6,10,40,'cube wave ufo cube hook ball lasso ship',['#0d2b1a','#4c9a4a'],0,8,2.8,3.5],
+['Важко','★★★★',11,3,5,5,9,44,'cube wave ship hook spider lasso cube ufo',['#2b1a05','#c98a2d'],0,8,3,3.6],
+['Експерт','★★★★★',12,3,5,5,9,50,'cube wave lasso ball ufo hook cube spider ship',['#1b0b3a','#6a3fd0'],0,7,3.1,3.8],
+['Демон','★★★★★★',12.5,3,4,4,8,56,'cube wave ship lasso ball hook spider ufo cube',['#2b0505','#b3242f'],0,7,3.3,3.9],
+['Безуміє','★★★★★★★',13.5,4,4,4,8,62,'cube wave spider ship hook ball ufo lasso spider cube',['#050505','#8a1d7a'],0,7,3.4,4]].map(build);
 // додаткові рівні: тижневий (7) і місячний (8), змінюються разом із періодом
 const MAIN=7;
 function periods(){
@@ -146,8 +151,10 @@ function extra(i){
   l.reward=i?500:200;l.snow=ny;l.id=id;return l;
 }
 LEVELS.push(extra(0),extra(1));
-const CEIL=6,MODES={cube:['Куб','#7dff9a'],ship:['Літак','#ff7ad9'],ufo:['НЛО','#ffa53d'],ball:['М’яч','#ff5252'],spider:['Павук','#b388ff'],wave:['Хвиля','#40c4ff'],hook:['Гак','#d4ff3f']};
-const flies=m=>m==='ship'||m==='ufo'||m==='wave'||m==='hook';
+const CEIL=6,MODES={cube:['Куб','#7dff9a'],ship:['Літак','#ff7ad9'],ufo:['НЛО','#ffa53d'],ball:['М’яч','#ff5252'],spider:['Павук','#b388ff'],wave:['Хвиля','#40c4ff'],hook:['Гак','#d4ff3f'],lasso:['Аркан','#ff9f1c']};
+const flies=m=>m==='ship'||m==='ufo'||m==='wave'||m==='hook'||m==='lasso';
+// аркан: на якій відстані ловить кільце, коли відчіпляється, сила підтягування й поштовх після
+const LASSO={range:4,past:2,pull:9,kick:8};
 // гак: точка на стелі (клітинок попереду), швидкість змотування, тяжіння, межа швидкості
 const HOOK={ahead:3,reel:4,grav:60,max:18};
 const JUMP=19.6,GRAV=87,STEP=1/120;
@@ -156,7 +163,7 @@ let p,state='menu',held=false,tries=1,best=0,acc=0,last=0,W,H,S,GY;
 // англійський переклад; префікс (номер, зірки, значок) лишається як є
 const EN={'Легко':'Easy','Нормально':'Normal','Середньо':'Medium','Важко':'Hard','Експерт':'Expert','Демон':'Demon','Безуміє':'Insane','довгий':'long',
 'Крижаний палац':'Ice Palace','Новорічна ніч':'New Year Night','Місячне випробування':'Monthly Challenge','Тижневе випробування':'Weekly Challenge',
-'Куб':'Cube','Літак':'Ship','НЛО':'UFO','М’яч':'Ball','Павук':'Spider','Хвиля':'Wave','Гак':'Hook','Фон':'Background','Режими':'Modes','Режим у меню':'Menu mode','Фіолетовий':'Purple','Синій':'Blue','Зима':'Winter','Захід сонця':'Sunset','Нічне місто':'Night city','Космос':'Space','Неон':'Neon','Грати':'Play','Скіни':'Skins','Магазин':'Shop','Інше':'More',
+'Куб':'Cube','Літак':'Ship','НЛО':'UFO','М’яч':'Ball','Павук':'Spider','Хвиля':'Wave','Гак':'Hook','Аркан':'Lasso','Кільце':'Ring','Фон':'Background','Режими':'Modes','Режим у меню':'Menu mode','Фіолетовий':'Purple','Синій':'Blue','Зима':'Winter','Захід сонця':'Sunset','Нічне місто':'Night city','Космос':'Space','Неон':'Neon','Грати':'Play','Скіни':'Skins','Магазин':'Shop','Інше':'More',
 'Додаткові':'Extra','Створювати':'Create','Практикувати':'Training','Налаштування':'Settings','Назад':'Back','Обери стиль':'Choose a style',
 'Пройдіть всі левели, щоб створювати!':'Beat all levels to create!','Денні':'Daily','Тижневі':'Weekly','Місячні':'Monthly','Нові щодня':'New every day',
 'Нові щопонеділка':'New every Monday','Нові щомісяця':'New every month','Обрано':'Selected','Обрати':'Select','Практика':'Practice',
@@ -264,7 +271,7 @@ function die(){
 // чекпоінт ставиться лише там, де попереду вільно
 function safe(){
   const x=p.x,clear=![...spikes,...level.tops].some(s=>s>x-1&&s<x+5)&&![...blocks,...level.roofs].some(([bx,w])=>bx+w>x-1&&bx<x+5);
-  return clear&&!p.rope&&(flies(p.mode)&&p.mode!=='hook'?p.y>1&&p.y<4:p.ground);
+  return clear&&!p.rope&&(flies(p.mode)&&p.mode!=='hook'&&p.mode!=='lasso'?p.y>1&&p.y<4:p.ground);
 }
 function checkpoint(){cps.push({...p,v:flies(p.mode)?0:p.v,tap:false,rope:null,trail:[],dir:null});cpTime=0}
 function respawn(){reset();cpTime=0;if(practice&&cps.length)p={...cps[cps.length-1]}}
@@ -283,9 +290,16 @@ function update(){
     if(tap)p.rope={x:p.x+HOOK.ahead,len:Math.hypot(HOOK.ahead,CEIL-p.y)};
     if(p.rope&&(!held||p.x>=p.rope.x+HOOK.ahead))p.rope=null;
   }
+  if(md==='lasso'){
+    grav=HOOK.grav;
+    if(tap){const a=level.anchors.find(([x])=>x-p.x>-.5&&x-p.x<LASSO.range);if(a)p.rope={x:a[0],y:a[1]+.5}}
+    if(p.rope&&(!held||p.x>=p.rope.x+LASSO.past)){p.rope=null;p.v=Math.max(p.v,LASSO.kick)}
+  }
   const prev=p.y,px=p.x,pad=md==='wave'?.3:0;
   p.x+=level.speed*STEP;
-  if(p.rope){
+  if(p.rope&&md==='lasso'){
+    p.v=Math.max(-HOOK.max,Math.min(HOOK.max,(p.rope.y-1.5-p.y)*LASSO.pull));p.y+=p.v*STEP;
+  }else if(p.rope){
     // на мотузці летимо по дузі, а швидкість зберігається після відпускання
     p.rope.len-=HOOK.reel*STEP;
     const y=Math.max(0,Math.min(CEIL-1,CEIL-Math.sqrt(Math.max(0,p.rope.len**2-(p.x-p.rope.x)**2))));
@@ -308,7 +322,7 @@ function update(){
   else if(md==='cube'&&p.spin)p.r=Math.min(2*Math.PI,p.r+16.2*STEP);
   if(md==='ball')p.r+=8*p.g*STEP;
   if(md==='ship')p.r=-p.v*.05;
-  if(md==='hook')p.r=p.rope?Math.atan2(p.rope.x-p.x,CEIL-p.y-.5):p.ground?0:Math.max(-.6,Math.min(.6,-p.v*.04));
+  if(md==='hook'||md==='lasso')p.r=p.rope?Math.atan2(p.rope.x-p.x,(p.rope.y??CEIL)-p.y-.5):p.ground?0:Math.max(-.6,Math.min(.6,-p.v*.04));
   if(md==='wave'){
     const dir=p.ground?0:Math.sign(p.v);p.r=-dir*Math.PI/4;
     if(dir!==p.dir){p.dir=dir;p.trail=[...p.trail.slice(-30),[px,prev]]}
@@ -360,8 +374,10 @@ function shape(g,mode,id){
     if(v===1){poly(a,-.6,-.55,.65,0,-.6,.55);poly(b,-.35,-.25,.2,0,-.35,.25);oval(c,-.15,0,.09)}
     if(v===2){poly(a,-.55,0,0,-.5,.65,0,0,.5);poly(b,-.2,0,.05,-.22,.3,0,.05,.22);oval(c,.05,0,.08)}
     if(v===3){poly(a,-.6,-.55,.65,0,-.6,.55,-.3,.2,-.6,0,-.3,-.2);rect(c,-.2,-.07,.35,.14)}
-  }else if(mode==='hook'){
-    g.strokeStyle=c;g.lineWidth=.13;g.beginPath();g.moveTo(0,-.3);g.lineTo(0,-.7);g.arc(-.16,-.7,.16,0,Math.PI,true);g.stroke();
+  }else if(mode==='hook'||mode==='lasso'){
+    g.strokeStyle=c;g.lineWidth=.13;g.beginPath();g.moveTo(0,-.3);
+    if(mode==='hook'){g.lineTo(0,-.7);g.arc(-.16,-.7,.16,0,Math.PI,true)}else{g.lineTo(0,-.52);g.moveTo(.2,-.7);g.ellipse(0,-.7,.2,.18,0,0,7)}
+    g.stroke();
     if(v===0){rect(a,-.42,-.35,.84,.84);rect(b,-.24,-.17,.48,.48);oval(c,0,.07,.11)}
     if(v===1){oval(a,0,.08,.48);oval(c,-.17,0,.1);oval(c,.17,0,.1);rect(b,-.2,.23,.4,.09)}
     if(v===2){poly(a,0,-.4,.52,.1,0,.6,-.52,.1);poly(b,0,-.15,.26,.1,0,.35,-.26,.1);oval(c,0,.1,.08)}
@@ -430,7 +446,7 @@ function hat(x,y){
 const HEADS={cube:[[0,-.5,1],[0,-.45,1],[0,-.5,1],[0,-.5,1]],ship:[[0,-.4,.7],[-.1,-.3,.7],[-.25,-.27,.6],[.1,-.3,.7]],
 ufo:[[0,-.5,.7],[0,-.42,.7],[0,-.64,.55],[0,-.5,.8]],ball:[[0,-.5,.8],[0,-.5,.8],[0,-.5,.8],[0,-.45,.8]],
 spider:[[0,-.35,.7],[0,-.45,.7],[0,-.56,.5],[0,-.3,.8]],wave:[[-.25,-.27,.55],[-.3,-.3,.55],[-.1,-.37,.5],[-.3,-.3,.55]],
-hook:[[0,-.35,.75],[0,-.4,.75],[0,-.37,.55],[0,-.35,.65]]};
+hook:[[0,-.35,.75],[0,-.4,.75],[0,-.37,.55],[0,-.35,.65]],lasso:[[0,-.35,.75],[0,-.4,.75],[0,-.37,.55],[0,-.35,.65]]};
 // контекст у центрі персонажа й повернутий на r
 function headHat(mode,v,r,flip=1){
   let [x,y,size]=HEADS[mode][v];
@@ -486,10 +502,10 @@ function drawMenu(){
   if(menuMode==='ufo'){const q=t%.7/.7;y=1.6+q*(1-q)*5;hit=now-q*700}
   if(menuMode==='ball')r=t*7;
   if(menuMode==='wave'){const v=t*1.6;y=.6+tri(v)*3;r=(v%2+2)%2<1?Math.PI/4:-Math.PI/4}
-  if(menuMode==='hook'){const a=Math.sin(t*2.4)*.45,len=3.5,ax=cx,ay=GY-S*6,px=ax+Math.sin(a)*len*S,py=ay+Math.cos(a)*len*S;
+  if(menuMode==='hook'||menuMode==='lasso'){const a=Math.sin(t*2.4)*.45,len=3.5,ax=cx,ay=GY-S*6,px=ax+Math.sin(a)*len*S,py=ay+Math.cos(a)*len*S;
     y=(GY-py)/S-.5;r=-a;g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(ax,ay);g.lineTo(px,py);g.stroke();
-    g.fillStyle=MODES.hook[1];g.beginPath();g.arc(ax,ay,S*.16,0,7);g.fill()}
-  const x=menuMode==='hook'?cx+Math.sin(Math.sin(t*2.4)*.45)*3.5*S:cx+S*.5,cy=GY-(y+.5)*S;
+    g.fillStyle=MODES[menuMode][1];g.beginPath();g.arc(ax,ay,S*.16,0,7);g.fill()}
+  const x=menuMode==='hook'||menuMode==='lasso'?cx+Math.sin(Math.sin(t*2.4)*.45)*3.5*S:cx+S*.5,cy=GY-(y+.5)*S;
   if(menuMode==='wave'){
     for(const [color,width] of [[SKINS[skinId][0],S*.28],['#fff',S*.08]]){g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.beginPath();
       for(let d=4;d>=0;d-=.05)g.lineTo(x-d*S,GY-(1.1+tri((t-d/4)*1.6)*3)*S);g.stroke()}
@@ -538,6 +554,8 @@ function draw(){
     if(it.gem){g.moveTo(x,y-r*1.3);g.lineTo(x+r,y);g.lineTo(x,y+r*1.3);g.lineTo(x-r,y);g.closePath()}else g.arc(x,y,r,0,7);
     g.fill();g.stroke()}
   if(practice)for(const k of cps){const x=X(k.x+.5),y=Y(k.y+.5);g.fillStyle='#3dff6e';g.beginPath();g.moveTo(x,y-S*.4);g.lineTo(x+S*.25,y);g.lineTo(x,y+S*.4);g.lineTo(x-S*.25,y);g.fill()}
+  for(const [x,y] of level.anchors||[]){const near=p.mode==='lasso'&&x-p.x>-.5&&x-p.x<LASSO.range;
+    g.strokeStyle=near?'#fff':MODES.lasso[1];g.lineWidth=S*(near?.16:.12);g.beginPath();g.arc(X(x+.5),Y(y+.5),S*.3,0,7);g.stroke()}
   g.fillStyle='#fff';g.fillRect(X(END),0,4,GY);
   if(p.mode==='wave'&&p.trail){
     const col=SKINS[skins.wave||0][0];g.lineJoin='round';
@@ -545,8 +563,8 @@ function draw(){
       for(const [x,y] of p.trail)g.lineTo(X(x+.5),Y(y+.5));g.lineTo(X(p.x+.5),Y(p.y+.5));g.stroke()}
   }
   if(p.rope&&state!=='dead'&&state!=='edit'){
-    const x=X(p.rope.x+.5),y=Y(CEIL);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(X(p.x+.5),Y(p.y+.5));g.lineTo(x,y);g.stroke();
-    g.fillStyle=MODES.hook[1];g.beginPath();g.arc(x,y,S*.16,0,7);g.fill();
+    const x=X(p.rope.x+.5),y=Y(p.rope.y??CEIL);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(X(p.x+.5),Y(p.y+.5));g.lineTo(x,y);g.stroke();
+    g.fillStyle=MODES[p.mode][1];g.beginPath();g.arc(x,y,S*.16,0,7);g.fill();
   }
   if(state!=='dead'&&state!=='edit'){
     g.save();g.translate(X(p.x+.5),Y(p.y+.5));g.rotate(p.r);
@@ -750,8 +768,8 @@ addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='ArrowUp')held=false}
 // редактор власного рівня
 const ed=document.getElementById('ed'),tools=document.getElementById('tools');
 const DECOR={star:'★ Зірка',crystal:'◆ Кристал',lamp:'● Ліхтар',tree:'▲ Ялинка',chain:'⛓ Ланцюг',arrow:'➜ Стрілка'};
-const TOOLS={block:'■ Блок',spike:'▲ Шип',roof:'▼ Блок зверху',top:'▼ Шип зверху',...Object.fromEntries(Object.entries(MODES).map(([k,[n]])=>['@'+k,'◯ '+n])),...DECOR,erase:'✕ Стерти'};
-let my={block:{},spike:{},roof:{},top:{},portal:{},deco:{}},tool='block',scroll=5,drag=null;
+const TOOLS={block:'■ Блок',spike:'▲ Шип',roof:'▼ Блок зверху',top:'▼ Шип зверху',anchor:'◎ Кільце',...Object.fromEntries(Object.entries(MODES).map(([k,[n]])=>['@'+k,'◯ '+n])),...DECOR,erase:'✕ Стерти'};
+let my={block:{},spike:{},roof:{},top:{},portal:{},deco:{},anchor:{}},tool='block',scroll=5,drag=null;
 try{Object.assign(my,JSON.parse(localStorage.getItem('gdash-custom')))}catch(e){}
 function decor(x,y,t){
   g.save();g.translate(x,y);g.scale(S,S);g.lineWidth=.08;
@@ -768,7 +786,7 @@ function custom(){
   const xs=o=>Object.keys(o).map(Number).sort((a,b)=>a-b),all=Object.values(my).flatMap(o=>Object.keys(o).map(k=>parseInt(k)));
   return{custom:true,name:'Мій рівень',speed:9,sky:['#0b1e3a','#5a3d8a'],reward:0,end:Math.max(22,...all)+8,
     spikes:xs(my.spike),tops:xs(my.top),blocks:xs(my.block).map(x=>[x,1,my.block[x]]),roofs:xs(my.roof).map(x=>[x,1,my.roof[x]]),
-    portals:xs(my.portal).map(x=>[x,my.portal[x]]),deco:Object.entries(my.deco).map(([k,t])=>[...k.split(',').map(Number),t])};
+    portals:xs(my.portal).map(x=>[x,my.portal[x]]),anchors:xs(my.anchor).map(x=>[x,my.anchor[x]]),deco:Object.entries(my.deco).map(([k,t])=>[...k.split(',').map(Number),t])};
 }
 function load(){li=0;level=custom();({spikes,blocks}=level);END=level.end;reset();best=0}
 function look(){p.x=scroll+3}
@@ -783,9 +801,11 @@ function put(x,y){
   if(tool==='erase'){
     if(my.deco[key])delete my.deco[key];
     else if(my.portal[x])delete my.portal[x];
+    else if(my.anchor[x]===y)delete my.anchor[x];
     else for(const k of y<CEIL/2?['spike','block']:['top','roof'])delete my[k][x];
   }else if(tool[0]==='@')my.portal[x]=tool.slice(1);
   else if(DECOR[tool])my.deco[key]=tool;
+  else if(tool==='anchor')my.anchor[x]=Math.max(2,y);
   else if(tool==='spike'){delete my.block[x];my.spike[x]=1}
   else if(tool==='block'){delete my.spike[x];my.block[x]=Math.min(4,y+1)}
   else if(tool==='top'){delete my.roof[x];my.top[x]=1}
