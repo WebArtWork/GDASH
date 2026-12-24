@@ -1,0 +1,64 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "names": { "$key": {
+      ".read": "auth != null",
+      ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+      ".validate": "$key.length >= 3 && $key.length <= 16" } },
+    "users": { "$uid": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === $uid && !data.exists()",
+      ".validate": "newData.hasChildren(['name'])",
+      "name": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 16 && newData.parent().parent().parent().child('names').child(newData.val().toLowerCase()).val() === $uid" },
+      "$other": { ".validate": false } } },
+    "status": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'at'])",
+        "name": { ".validate": "newData.val() === root.child('users').child($uid).child('name').val()" },
+        "at": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false } } },
+    "requests": { "$to": {
+      ".read": "auth != null && auth.uid === $to",
+      "$from": {
+        ".write": "auth != null && ((auth.uid === $to && !newData.exists()) || (auth.uid === $from && $from !== $to))",
+        ".validate": "newData.val() === root.child('users').child($from).child('name').val()" } } },
+    "friends": { "$uid": {
+      ".read": "auth != null && auth.uid === $uid",
+      "$friend": {
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('requests').child($uid).child($friend).exists())) || (auth.uid === $friend && (!newData.exists() || root.child('requests').child($friend).child($uid).exists())))",
+        ".validate": "newData.val() === true" } } },
+    "invites": { "$to": {
+      ".read": "auth != null && auth.uid === $to",
+      "$from": {
+        ".write": "auth != null && ((auth.uid === $to && !newData.exists()) || (auth.uid === $from && $from !== $to))",
+        ".validate": "newData.isString()" } } },
+    "duels": { "$id": {
+      ".read": "auth != null && (data.child('a').val() === auth.uid || data.child('b').val() === auth.uid)",
+      ".write": "auth != null && !data.exists() && newData.child('a').val() === auth.uid && newData.child('b').val() !== auth.uid && root.child('users').child(newData.child('b').val()).exists()",
+      ".validate": "newData.hasChildren(['a', 'b', 'level'])",
+      "a": { ".validate": "newData.isString()" },
+      "b": { ".validate": "newData.isString()" },
+      "level": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 7" },
+      "joined": {
+        ".write": "auth != null && data.parent().child('b').val() === auth.uid",
+        ".validate": "newData.val() === true" },
+      "cancelled": {
+        ".write": "auth != null && data.parent().child('a').val() === auth.uid",
+        ".validate": "newData.val() === true" },
+      "p": { "$uid": {
+        ".write": "auth != null && auth.uid === $uid && (data.parent().parent().child('a').val() === $uid || data.parent().parent().child('b').val() === $uid)",
+        "pct": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "done": { ".validate": "newData.isBoolean()" },
+        "x": { ".validate": "newData.isNumber()" },
+        "y": { ".validate": "newData.isNumber()" },
+        "r": { ".validate": "newData.isNumber()" },
+        "g": { ".validate": "newData.isNumber()" },
+        "m": { ".validate": "newData.isString() && newData.val().length <= 8" },
+        "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+        "$other": { ".validate": false } } },
+      "$other": { ".validate": false } } }
+  }
+}

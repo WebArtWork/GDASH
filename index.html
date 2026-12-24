@@ -66,6 +66,18 @@ button{position:fixed;right:12px;top:calc(40px + env(safe-area-inset-top,0px));b
 #pause button{position:static;min-width:220px;padding:12px;background:#ffd166;color:#231942;font-weight:800;font-size:17px}
 #home{font-size:22px;padding:4px 16px}
 #view>.row{flex-basis:100%}
+#menu .acc{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:170px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:13px}
+#menu .acc button{background:#3dff6e;color:#0d2b1a;font-weight:800}
+.auth{box-sizing:border-box;width:min(300px,90vw);min-height:min(300px,90vw);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:20px;border:3px solid #fff;border-radius:24px;background:#231942ee;text-align:center}
+.auth input{padding:10px;border:0;border-radius:8px;font:15px system-ui,sans-serif}
+#menu .side{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+#menu .side button{width:110px;background:#40c4ff;color:#06122e;font-weight:800}
+@media (max-width:520px){#menu .side{position:static;transform:none;flex-direction:row}#menu .acc{width:120px;font-size:11px}}
+.list{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(340px,92vw)}
+.person{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;padding:6px 10px;border-radius:8px;background:#0006}
+.person span{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.find{display:flex;gap:6px}
+.find input,#view select{padding:9px;border:0;border-radius:8px;font:15px system-ui,sans-serif}
 #cp{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:40px}
 #cp[hidden]{display:none}
 #cp button{position:static}
@@ -115,7 +127,7 @@ function build([name,diff,speed,max,gap,flip,air,len,modes,sky,seed=0,wave=8,tal
         // яму чи стовп можна перелетіти лише зачепившись за кільце перед ними
         anchors.push([x,4]);
         if(k%2){const n=2+max;row(spikes,n-1);x+=1;if(i>1)tops.push(x+n+2,x+n+3);x+=n+air+1}
-        else{blocks.push([x+1,2,tall]);x+=air+6}
+        else{blocks.push([x+2,2,2]);x+=air+6}
       }else if(mode==='hook'){
         // довга яма з шипів або стовп: перелетіти можна лише на гаку
         // шипи зверху не дають злітати надто високо
@@ -163,7 +175,8 @@ let p,state='menu',held=false,tries=1,best=0,acc=0,last=0,W,H,S,GY;
 // англійський переклад; префікс (номер, зірки, значок) лишається як є
 const EN={'Легко':'Easy','Нормально':'Normal','Середньо':'Medium','Важко':'Hard','Експерт':'Expert','Демон':'Demon','Безуміє':'Insane','довгий':'long',
 'Крижаний палац':'Ice Palace','Новорічна ніч':'New Year Night','Місячне випробування':'Monthly Challenge','Тижневе випробування':'Weekly Challenge',
-'Куб':'Cube','Літак':'Ship','НЛО':'UFO','М’яч':'Ball','Павук':'Spider','Хвиля':'Wave','Гак':'Hook','Аркан':'Lasso','Кільце':'Ring','Фон':'Background','Режими':'Modes','Режим у меню':'Menu mode','Фіолетовий':'Purple','Синій':'Blue','Зима':'Winter','Захід сонця':'Sunset','Нічне місто':'Night city','Космос':'Space','Неон':'Neon','Грати':'Play','Скіни':'Skins','Магазин':'Shop','Інше':'More',
+'Куб':'Cube','Літак':'Ship','НЛО':'UFO','М’яч':'Ball','Павук':'Spider','Хвиля':'Wave','Гак':'Hook','Додати':'Add','Прийняти':'Accept','Відхилити':'Decline','Видалити':'Remove','Викликати':'Challenge','Реєстрація':'Sign up','Вхід':'Log in','Увійти':'Log in','Зареєструватися':'Sign up','Вийти з акаунта':'Log out','Онлайн':'Online','Друзі':'Friends','Дуель':'Duel',
+'Зареєструйся або увійди, щоб отримати більше можливостей':'Sign up or log in to get more features','Аркан':'Lasso','Кільце':'Ring','Фон':'Background','Режими':'Modes','Режим у меню':'Menu mode','Фіолетовий':'Purple','Синій':'Blue','Зима':'Winter','Захід сонця':'Sunset','Нічне місто':'Night city','Космос':'Space','Неон':'Neon','Грати':'Play','Скіни':'Skins','Магазин':'Shop','Інше':'More',
 'Додаткові':'Extra','Створювати':'Create','Практикувати':'Training','Налаштування':'Settings','Назад':'Back','Обери стиль':'Choose a style',
 'Пройдіть всі левели, щоб створювати!':'Beat all levels to create!','Денні':'Daily','Тижневі':'Weekly','Місячні':'Monthly','Нові щодня':'New every day',
 'Нові щопонеділка':'New every Monday','Нові щомісяця':'New every month','Обрано':'Selected','Обрати':'Select','Практика':'Practice',
@@ -266,6 +279,8 @@ function deathNoise(k){
 function die(){
   p.died=performance.now();
   state='dead';tries++;if(!practice)earn(Math.floor(p.x/END*10));deathNoise(dsound);
+  // у дуелі лише одна спроба
+  if(duel){finishDuel();setTimeout(()=>{if(state==='dead'){state='win';showPause(true)}},600);return}
   setTimeout(()=>{if(state==='dead'){respawn();state='play'}},600);
 }
 // чекпоінт ставиться лише там, де попереду вільно
@@ -332,7 +347,7 @@ function update(){
   for(const it of items){if(!practice&&!it.got&&Math.abs(p.x-it.x)<.8&&Math.abs(p.y+.5-it.y)<.8){it.got=true;if(it.gem)gems++;else coins++}}
   if(!practice||level.train)best=Math.max(best,Math.min(100,Math.floor(p.x/END*100)));
   if(practice&&(cpTime+=STEP)>1.2&&safe())checkpoint();
-  if(p.x>=END){state='win';if(!practice){best=100;earn(level.reward)}showPause(true)}
+  if(p.x>=END){state='win';if(!practice){best=100;earn(level.reward)}finishDuel();showPause(true)}
 }
 // усі скіни намальовані в клітинках: центр (0,0), куб від -0.5 до 0.5
 function art(g,mode,id){
@@ -566,6 +581,7 @@ function draw(){
     const x=X(p.rope.x+.5),y=Y(p.rope.y??CEIL);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(X(p.x+.5),Y(p.y+.5));g.lineTo(x,y);g.stroke();
     g.fillStyle=MODES[p.mode][1];g.beginPath();g.arc(x,y,S*.16,0,7);g.fill();
   }
+  if(duel&&state!=='menu')drawRival(X,Y);
   if(state!=='dead'&&state!=='edit'){
     g.save();g.translate(X(p.x+.5),Y(p.y+.5));g.rotate(p.r);
     animate(SKINS[skins[p.mode]||0]);g.save();g.scale(S,S*p.g);art(g,p.mode,skins[p.mode]||0);legT=0;g.restore();
@@ -577,6 +593,10 @@ function draw(){
     garland();
   }
   if(state==='dead')boom(g,death,X(p.x+.5),Y(p.y+.5),S,Math.min(1,(performance.now()-p.died)/600),SKINS[skins[p.mode]||0]);
+  if(duel&&state!=='menu'){
+    const bw=W*.6,x=(W-bw)/2+bw*duel.opp.pct/100;
+    g.fillStyle='#ff5252';g.fillRect(x-2,9,4,18);text(`⚔ ${duel.name}: ${duel.opp.pct}%`,82,14);
+  }
   if(state!=='menu'&&state!=='edit'){
   const prog=Math.min(1,p.x/END),bw=W*.6;
   g.fillStyle='#ffffff33';g.fillRect((W-bw)/2,14,bw,8);
@@ -661,10 +681,192 @@ function bgButton(row,k){
   b.append(sw,T(BGS[k][0]),document.createElement('br'),have?(on?T('Обрано'):bgPrice(k)[0]?T('Обрати'):L('Безкоштовно','Free')):`${c} ${L('мон.','coins')}${gm?` + ${gm} ${L('гем.','gems')}`:''}`);
   b.setAttribute('aria-pressed',on);if(poor)b.style.opacity=.55;
 }
+// онлайн: акаунти, друзі й дуелі через Firebase (ці ключі публічні, доступ обмежують правила бази)
+const FB={apiKey:'AIzaSyB87QGJGjkmxTFdaxCP-YM_Muu8I6jEbb0',authDomain:'gdash-25d1a.firebaseapp.com',databaseURL:'https://gdash-25d1a-default-rtdb.europe-west1.firebasedatabase.app',projectId:'gdash-25d1a',appId:'1:665325489776:web:75c0b735805e1ea645aeb5'};
+let auth=null,db=null,me=null,fbState='loading',curScreen='main',invites={},requests={},duel=null,subs=[],meSubs=[];
+function connect(){
+  const load=name=>new Promise((ok,fail)=>{const e=document.createElement('script');e.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${name}-compat.js`;e.onload=ok;e.onerror=fail;document.head.append(e)});
+  load('app').then(()=>Promise.all([load('auth'),load('database')])).then(()=>{
+    firebase.initializeApp(FB);auth=firebase.auth();db=firebase.database();fbState='ready';
+    auth.onAuthStateChanged(onUser);
+  }).catch(()=>{fbState='offline';redraw()});
+}
+const redraw=()=>{if(state==='menu'&&!menu.classList.contains('levels')&&['main','other','settings'].includes(curScreen))screen(curScreen)};
+// стежить за шляхом у базі; повертає функцію, яка відписується
+function watch(path,fn){const ref=db.ref(path),cb=ref.on('value',v=>fn(v.val()),()=>{});return()=>ref.off('value',cb)}
+function stopLive(){subs.forEach(off=>off());subs=[]}
+const nameKey=n=>n.toLowerCase();
+// Firebase входить за поштою, тому з ніка робиться службова адреса
+const nickMail=n=>Array.from(new TextEncoder().encode(nameKey(n)),v=>v.toString(16).padStart(2,'0')).join('')+'@players.gdash.webart.work';
+const goodNick=n=>/^[\p{L}\p{N}_ -]{3,16}$/u.test(n);
+async function claimName(uid,name){
+  await db.ref().update({['names/'+nameKey(name)]:uid,['users/'+uid]:{name}});
+}
+async function onUser(user){
+  meSubs.forEach(off=>off());meSubs=[];invites={};requests={};me=null;
+  if(user){
+    const name=await db.ref('users/'+user.uid+'/name').get().then(v=>v.val()||user.displayName,()=>user.displayName);
+    if(!name||auth.currentUser!==user)return;
+    me={uid:user.uid,name};
+    const mine=db.ref('status/'+me.uid);
+    meSubs.push(watch('.info/connected',on=>{if(on){mine.onDisconnect().remove();mine.set({name,at:firebase.database.ServerValue.TIMESTAMP})}}),
+      watch('invites/'+me.uid,v=>{invites=v||{};redraw()}),watch('requests/'+me.uid,v=>{requests=v||{};redraw()}));
+  }
+  redraw();
+}
+async function logout(){
+  if(me)await db.ref('status/'+me.uid).remove().catch(()=>{});
+  await auth.signOut();screen('main');
+}
+const AUTH_ERRORS={'auth/email-already-in-use':['Такий нік уже є','That nickname is taken'],'auth/invalid-credential':['Невірний нік або пароль','Wrong nickname or password'],
+'auth/wrong-password':['Невірний нік або пароль','Wrong nickname or password'],'auth/user-not-found':['Невірний нік або пароль','Wrong nickname or password'],
+'auth/too-many-requests':['Забагато спроб, зачекай','Too many attempts, wait a bit']};
+function authScreen(login){
+  stopLive();curScreen='auth';view.textContent='';
+  const form=document.createElement('form');form.className='auth';view.append(form);
+  const title=document.createElement('b');title.textContent=T(login?'Вхід':'Реєстрація');
+  const field=(type,hint,auto)=>{const i=document.createElement('input');i.type=type;i.placeholder=hint;i.setAttribute('aria-label',hint);i.autocomplete=auto;i.required=true;i.maxLength=type==='password'?64:16;return i};
+  const name=field('text',L('Нік','Nickname'),'username'),pass=field('password',L('Пароль','Password'),login?'current-password':'new-password');
+  const msg=document.createElement('div');msg.setAttribute('role','status');
+  form.append(title,name,pass);
+  btn(form,login?'Увійти':'Зареєструватися',null,'big').style.width='auto';
+  btn(form,login?'Реєстрація':'Вхід',()=>authScreen(!login)).type='button';
+  form.append(msg);
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const n=name.value.trim(),say=(uk,en)=>msg.textContent=L(uk,en);
+    if(!goodNick(n))return say('Нік: 3–16 літер чи цифр','Nickname: 3–16 letters or digits');
+    if(pass.value.length<6)return say('Пароль: від 6 символів','Password: at least 6 characters');
+    if(!auth)return say('Немає з’єднання з сервером','No connection to the server');
+    say('Зачекай…','Wait…');
+    try{
+      if(login)await auth.signInWithEmailAndPassword(nickMail(n),pass.value);
+      else{
+        const {user}=await auth.createUserWithEmailAndPassword(nickMail(n),pass.value);
+        await user.updateProfile({displayName:n});await claimName(user.uid,n);await onUser(user);
+      }
+      screen('main');
+    }catch(err){const t=AUTH_ERRORS[err.code]||['Не вийшло, спробуй ще раз','Something went wrong, try again'];say(...t)}
+  };
+  btn(view,'← Назад',()=>screen('main'),'back');
+}
+// кнопка акаунта вгорі зліва головного меню
+function accountBox(){
+  const a=box('acc');
+  if(me){const b=btn(a,'',()=>screen('settings'));b.textContent='👤 '+me.name;return}
+  btn(a,'Реєстрація',()=>authScreen(false));
+  const t=document.createElement('span');t.textContent=fbState==='offline'?L('Немає з’єднання з сервером','No connection to the server'):T('Зареєструйся або увійди, щоб отримати більше можливостей');a.append(t);
+}
+function person(list,text){const row=document.createElement('div');row.className='person';const n=document.createElement('span');n.textContent=text;row.append(n);list.append(row);return row}
+function empty(list,uk,en){const t=document.createElement('p');t.textContent=L(uk,en);list.append(t)}
+function liveScreen(title){stopLive();view.textContent='';box('',title);const note=box('');note.setAttribute('role','status');const list=box('list');btn(view,'← Назад',()=>screen('other'),'back');return{note,list}}
+const failed=note=>()=>{note.textContent=L('Не вийшло. Перевір з’єднання.','That did not work. Check your connection.')};
+function addFriend(uid,note){
+  db.ref(`requests/${uid}/${me.uid}`).set(me.name).then(()=>{note.textContent=L('Запит надіслано','Request sent')},failed(note));
+}
+// вибір рівня дуелі над списком гравців
+function levelPicker(list){
+  const pick=document.createElement('select');pick.setAttribute('aria-label',L('Рівень дуелі','Duel level'));
+  LEVELS.slice(0,MAIN).forEach((l,i)=>{const o=document.createElement('option');o.value=i;o.textContent=T(l.name);pick.append(o)});
+  view.insertBefore(pick,list);return pick;
+}
+function onlineScreen(){
+  const {note,list}=liveScreen('Онлайн');let online={},friends={};const pick=levelPicker(list);
+  const render=()=>{list.textContent='';
+    const all=Object.entries(online).filter(([uid])=>uid!==me.uid);
+    if(!all.length)empty(list,'Зараз нікого, крім тебе','Nobody here but you');
+    for(const [uid,{name}] of all){const row=person(list,'🟢 '+name);if(friends[uid])row.append(L('друг','friend'));else btn(row,'Додати',()=>addFriend(uid,note));
+      btn(row,'Дуель',()=>challenge(uid,name,+pick.value,note))}};
+  subs.push(watch('status',v=>{online=v||{};render()}),watch('friends/'+me.uid,v=>{friends=v||{};render()}));
+}
+function friendsScreen(){
+  const {note,list}=liveScreen('Друзі');let friends={},reqs={},online={};const names={};
+  const find=document.createElement('form'),input=document.createElement('input');find.className='find';input.placeholder=L('Нік друга','Friend’s nickname');input.setAttribute('aria-label',input.placeholder);input.maxLength=16;find.append(input);btn(find,'Додати',null);view.insertBefore(find,list);
+  find.onsubmit=async e=>{e.preventDefault();const n=input.value.trim();if(!goodNick(n))return;
+    const uid=await db.ref('names/'+nameKey(n)).get().then(v=>v.val(),()=>null);
+    if(!uid||uid===me.uid)note.textContent=L('Такого гравця нема','No such player');else addFriend(uid,note)};
+  const render=()=>{list.textContent='';
+    for(const [uid,name] of Object.entries(reqs)){const row=person(list,'✉ '+name);
+      btn(row,'Прийняти',()=>db.ref().update({[`friends/${me.uid}/${uid}`]:true,[`friends/${uid}/${me.uid}`]:true,[`requests/${me.uid}/${uid}`]:null}).catch(failed(note)));
+      btn(row,'Відхилити',()=>db.ref(`requests/${me.uid}/${uid}`).remove().catch(failed(note)))}
+    for(const uid of Object.keys(friends)){
+      if(!(uid in names)){names[uid]='…';db.ref('users/'+uid+'/name').get().then(v=>{names[uid]=v.val()||'?';render()})}
+      const row=person(list,(online[uid]?'🟢 ':'⚪ ')+names[uid]);
+      btn(row,'Видалити',()=>db.ref().update({[`friends/${me.uid}/${uid}`]:null,[`friends/${uid}/${me.uid}`]:null}).catch(failed(note)))}
+    if(!list.children.length)empty(list,'Друзів ще нема. Додай за ніком.','No friends yet. Add one by nickname.')};
+  subs.push(watch('friends/'+me.uid,v=>{friends=v||{};render()}),watch('requests/'+me.uid,v=>{reqs=v||{};render()}),watch('status',v=>{online=v||{};render()}));
+}
+// дуель: по одній спробі на тому самому рівні, перемагає той, хто пройшов далі
+function duelScreen(){
+  const {note,list}=liveScreen('Дуель');let friends={},online={},inv={};const pick=levelPicker(list);
+  const render=()=>{list.textContent='';
+    for(const [uid,id] of Object.entries(inv)){const row=person(list,'⚔ '+(online[uid]?.name||'?'));
+      btn(row,'Прийняти',()=>acceptDuel(uid,id,note));btn(row,'Відхилити',()=>db.ref(`invites/${me.uid}/${uid}`).remove())}
+    const ready=Object.keys(friends).filter(uid=>online[uid]);
+    for(const uid of ready){const row=person(list,'🟢 '+online[uid].name);btn(row,'Викликати',()=>challenge(uid,online[uid].name,+pick.value,note))}
+    if(!list.children.length)empty(list,'Нема друзів онлайн','No friends online')};
+  subs.push(watch('friends/'+me.uid,v=>{friends=v||{};render()}),watch('invites/'+me.uid,v=>{inv=v||{};render()}),watch('status',v=>{online=v||{};render()}));
+}
+async function challenge(uid,name,level,note){
+  const id=db.ref('duels').push().key;
+  try{await db.ref('duels/'+id).set({a:me.uid,b:uid,level});await db.ref(`invites/${uid}/${me.uid}`).set(id)}catch(e){return failed(note)()}
+  note.textContent=L(`Чекаємо ${name}…`,`Waiting for ${name}…`);
+  let started=false;
+  const off=watch(`duels/${id}/joined`,joined=>{if(joined&&!started){started=true;startDuel(id,uid,name,level)}});
+  // вихід з екрана до відповіді скасовує виклик
+  subs.push(()=>{off();if(!started){db.ref(`duels/${id}/cancelled`).set(true);db.ref(`invites/${uid}/${me.uid}`).remove()}});
+}
+async function acceptDuel(uid,id,note){
+  try{
+    const d=(await db.ref('duels/'+id).get()).val();
+    await db.ref(`invites/${me.uid}/${uid}`).remove();
+    if(!d||d.cancelled||!LEVELS[d.level]){note.textContent=L('Виклик уже скасовано','The challenge was cancelled');return}
+    const name=(await db.ref('users/'+uid+'/name').get()).val()||'?';
+    await db.ref(`duels/${id}/joined`).set(true);
+    startDuel(id,uid,name,d.level);
+  }catch(e){failed(note)()}
+}
+function startDuel(id,them,name,level){
+  if(state!=='menu')return;
+  stopLive();
+  const d=duel={id,them,name,pct:0,done:false,opp:{pct:0,done:false},offs:[],got:0};
+  d.offs.push(watch(`duels/${id}/p/${them}`,v=>{if(v){d.opp={...v,done:v.done||d.opp.done};d.got=performance.now();duelResult()}}),
+    watch('status/'+them,v=>{if(!v){d.opp.done=true;duelResult()}}));
+  d.timer=setInterval(()=>{if(!d.done&&state==='play')sendDuel(Math.min(100,Math.floor(p.x/END*100)),false)},100);
+  start(level);
+}
+// разом із відсотком шлемо, де персонаж і як виглядає, щоб суперник бачив його в себе
+function sendDuel(pct,done){
+  db.ref(`duels/${duel.id}/p/${me.uid}`).set({pct,done,x:p.x,y:p.y,r:p.r,g:p.g,m:p.mode,s:skins[p.mode]||0}).catch(()=>{});
+}
+// суперник: напівпрозорий, лише малюється й ні з чим не стикається
+function drawRival(X,Y){
+  const o=duel.opp;
+  if(o.done||!Object.prototype.hasOwnProperty.call(MODES,o.m)||!SKINS[o.s])return;
+  // між повідомленнями персонаж рухається далі, щоб не смикався
+  const x=X(o.x+level.speed*Math.min(.25,(performance.now()-duel.got)/1000)+.5),y=Y(o.y+.5);
+  g.save();g.globalAlpha=.35;g.translate(x,y);
+  g.save();g.rotate(o.r);g.scale(S,S*o.g);art(g,o.m,o.s);g.restore();
+  g.globalAlpha=.6;g.font='800 12px system-ui,sans-serif';g.textAlign='center';g.fillStyle='#fff';g.fillText(duel.name,0,-S*.85);
+  g.restore();
+}
+function finishDuel(){
+  if(!duel||duel.done)return;
+  duel.done=true;duel.pct=state==='win'?100:Math.min(100,Math.floor(p.x/END*100));sendDuel(duel.pct,true);
+}
+function duelResult(){
+  if(!duel||!duel.done||pause.hidden)return;
+  const {pct,opp,name}=duel,head=!opp.done?L('Чекаємо суперника…','Waiting for your opponent…'):pct>opp.pct?L('Перемога! 🏆','You win! 🏆'):pct<opp.pct?L('Поразка','You lose'):L('Нічия','Draw');
+  document.getElementById('ptitle').textContent=`${head} ${L('Ти','You')} ${pct}% : ${opp.pct}% ${name}`;
+}
+function endDuel(){
+  if(!duel)return;
+  finishDuel();clearInterval(duel.timer);duel.offs.forEach(off=>off());duel=null;
+}
 function screen(name){
-  view.textContent='';
+  stopLive();curScreen=name;view.textContent='';
   menu.classList.toggle('levels',name==='levels');
-  if(name==='main'){btn(view,'Грати',()=>{if(li>=MAIN)li=0;screen('levels')},'big');btn(view,'Скіни',()=>screen('skins'),'big');btn(view,'Магазин',()=>screen('shop'),'big');btn(view,'Інше',()=>screen('other'),'big');return}
+  if(name==='main'){accountBox();btn(view,'Грати',()=>{if(li>=MAIN)li=0;screen('levels')},'big');btn(view,'Скіни',()=>screen('skins'),'big');btn(view,'Магазин',()=>screen('shop'),'big');btn(view,'Інше',()=>screen('other'),'big');return}
   if(name==='other'){
     btn(view,'Додаткові',()=>{refresh();li=MAIN;screen('levels')},'big');
     const open=bests.slice(0,MAIN).every(b=>b>=100);
@@ -673,12 +875,18 @@ function screen(name){
     btn(view,'Практикувати',()=>screen('train'),'big');
     btn(view,'Налаштування',()=>screen('settings'),'big');
     const note=box('');note.setAttribute('role','status');
+    const side=box('side');
+    for(const [label,open,news] of [['Онлайн',onlineScreen,0],['Друзі',friendsScreen,Object.keys(requests).length],['Дуель',duelScreen,Object.keys(invites).length]]){
+      const b=btn(side,label,()=>{if(!me)return authScreen(false);curScreen='live';open()});
+      if(news)b.textContent+=` (${news})`;
+    }
     btn(view,'← Назад',()=>screen('main'),'back');return}
   if(name==='settings'){
     box('','Налаштування');
     btn(view,L('Звук: ','Sound: ')+(sound?L('увімк.','on'):L('вимк.','off')),()=>{sound=!sound;save();screen('settings')},'big');
     btn(view,L('Мова: Українська','Language: English'),()=>{lang=lang==='en'?'uk':'en';save();translate();screen('settings')},'big');
     btn(view,'Фон',()=>screen('bg'),'big');
+    if(me)btn(view,'Вийти з акаунта',logout,'big');
     btn(view,'← Назад',()=>screen('other'),'back');return}
   if(name==='bg'){
     box('',`${T('Фон')}. ${L('Монети','Coins')}: ${coins}, ${L('геми','gems')}: ${gems}`);
@@ -754,15 +962,16 @@ function translate(){
   for(const id of ['resume','again','tomenu','cpadd','cpdel','edback','edplay']){const e=document.getElementById(id);e.dataset.uk=e.dataset.uk||e.textContent;e.textContent=T(e.dataset.uk)}
 }
 if(!DEATH_PRICE[death]||!hasDeath(death))death='none';
-screen('main');
+screen('main');connect();
 const pause=document.getElementById('pause'),resume=document.getElementById('resume');
 let was='play';
-function showPause(won){held=false;pause.hidden=false;resume.hidden=won;document.getElementById('ptitle').textContent=won?level.custom?L('Твій рівень пройдено!','Your level is complete!'):practice||level.train?L('Практику пройдено!','Practice complete!'):L(`Рівень пройдено! +${level.reward} монет`,`Level complete! +${level.reward} coins`):T('Пауза')}
-function unpause(){pause.hidden=true;if(was==='dead'){respawn();state='play'}else state=was}
+function showPause(won){held=false;pause.hidden=false;resume.hidden=won;document.getElementById('ptitle').textContent=won?level.custom?L('Твій рівень пройдено!','Your level is complete!'):practice||level.train?L('Практику пройдено!','Practice complete!'):L(`Рівень пройдено! +${level.reward} монет`,`Level complete! +${level.reward} coins`):T('Пауза');document.getElementById('again').hidden=!!duel;if(duel)duelResult()}
+function unpause(){
+  if(duel&&duel.done){pause.hidden=true;return}pause.hidden=true;if(was==='dead'){respawn();state='play'}else state=was}
 home.onclick=()=>{home.blur();if(state==='win')return;if(state==='pause')return unpause();was=state;state='pause';save();showPause(false)};
 resume.onclick=unpause;
 document.getElementById('again').onclick=e=>{e.target.blur();pause.hidden=true;tries++;cps=[];reset();held=false;state='play'};
-document.getElementById('tomenu').onclick=e=>{e.target.blur();pause.hidden=true;save();tries=1;if(level.custom)return edit();state='menu';reset();showMenu(true);screen(level.train?'train:'+level.mode:'levels')};
+document.getElementById('tomenu').onclick=e=>{e.target.blur();endDuel();pause.hidden=true;save();tries=1;if(level.custom)return edit();state='menu';reset();showMenu(true);screen(level.train?'train:'+level.mode:'levels')};
 addEventListener('keydown',e=>{if(e.code==='Escape'&&state!=='menu'&&state!=='edit')home.onclick();if(state==='menu')return;if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(!e.repeat)press()}});
 addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='ArrowUp')held=false});
 // редактор власного рівня
