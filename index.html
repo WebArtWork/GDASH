@@ -834,10 +834,10 @@ const QUESTS={
   e:['Евентові']};
 // пори року: значок, назва (укр., англ.), квести
 const SEASONS=[
-  ['❄','Зимовий евент','Winter event',[['coin',60,300,10],['dist',3000,300,10],['tap',600,300,10],['win',2,500,20]]],
-  ['🌸','Весняний евент','Spring event',[['portal',40,300,10],['coin',60,300,10],['pct',75,400,15],['try',60,300,10]]],
+  ['❄','Зимовий евент','Winter event',[['coin',600,300,10],['dist',3000,300,10],['tap',600,300,10],['win',2,500,20]]],
+  ['🌸','Весняний евент','Spring event',[['portal',40,300,10],['coin',600,300,10],['pct',75,400,15],['try',60,300,10]]],
   ['☀','Літній евент','Summer event',[['dist',5000,300,10],['gem',15,400,15],['win',3,500,20],['tap',800,300,10]]],
-  ['🍂','Осінній евент','Autumn event',[['try',80,300,10],['coin',80,300,10],['portal',50,300,10],['pct',90,500,20]]]];
+  ['🍂','Осінній евент','Autumn event',[['try',80,300,10],['coin',600,300,10],['portal',50,300,10],['pct',90,500,20]]]];
 const QUEST_TEXT={
   tap:n=>L(`Натисни ${n} разів під час гри`,`Tap ${n} times while playing`),
   try:n=>L(`Зроби ${n} спроб`,`Make ${n} attempts`),
@@ -909,15 +909,15 @@ const activeHolidays=()=>HOLIDAYS.filter(h=>Date.now()>=h.from&&Date.now()<h.to)
 const giftSlot=h=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/(h.hours*36e5));
 const giftReady=h=>Date.now()>=h.from&&Date.now()<h.to&&!(gifts[h.id]>=giftSlot(h));
 const missingSkins=h=>Object.keys(MODES).filter(m=>!bought.includes(m+':'+h.skin));
-// що в боксі: половина — новий скін (без повторів), інакше монети або геми
+// що в боксі: 10% новий скін (без повторів), 45% 100 або 200 монет, 30% 50 гемів, 15% 50 гемів і 150 монет
 function openBox(h){
   if(!giftReady(h))return null;
   gifts[h.id]=giftSlot(h);
   const left=missingSkins(h),r=Math.random(),pick=a=>a[Math.floor(Math.random()*a.length)];
   let won;
-  if(left.length&&r<.5){won={mode:pick(left),skin:h.skin};bought.push(won.mode+':'+h.skin)}
-  else if(r<.8){won={coins:pick([100,150,200,300])};coins+=won.coins}
-  else{won={gems:pick([5,8,10,15])};gems+=won.gems}
+  if(left.length&&r<.1){won={mode:pick(left),skin:h.skin};bought.push(won.mode+':'+h.skin)}
+  else if(r<.55){won={coins:pick([100,200])};coins+=won.coins}
+  else{won=r<.85?{gems:50}:{gems:50,coins:150};gems+=won.gems;coins+=won.coins||0}
   save();return won;
 }
 function mergeGifts(a={},b={}){const out={...a};for(const [k,v] of Object.entries(b))out[k]=Math.max(v,out[k]||0);return out}
@@ -980,7 +980,7 @@ const opening=document.getElementById('opening'),boxCanvas=document.getElementBy
 let boxFrame=0;
 function showBox(won){
   const q=boxCanvas.getContext('2d'),t0=performance.now(),title=document.getElementById('boxtitle'),ok=document.getElementById('boxok'),use=document.getElementById('boxuse');
-  const label=won.skin?`${L('Новий скін','New skin')}: ${T(MODES[won.mode][0])}`:won.coins?`+${won.coins} ${L('монет','coins')}`:`+${won.gems} ${L('гемів','gems')}`;
+  const label=won.skin?`${L('Новий скін','New skin')}: ${T(MODES[won.mode][0])}`:[won.gems&&`+${won.gems} ${L('гемів','gems')}`,won.coins&&`+${won.coins} ${L('монет','coins')}`].filter(Boolean).join(' ');
   title.textContent='';ok.hidden=use.hidden=true;ok.textContent=L('Чудово','Great');use.textContent=L('Обрати скін','Use this skin');
   ok.onclick=closeBox;use.onclick=()=>{skins[won.mode]=won.skin;save();closeBox()};
   opening.hidden=false;cancelAnimationFrame(boxFrame);
@@ -1010,8 +1010,8 @@ function showBox(won){
       const e=1-(1-up)**3,y=cy-u*(.3+e*2);
       q.save();q.translate(cx,y);q.scale(u*(.4+e),u*(.4+e));
       if(won.skin)art(q,won.mode,won.skin);
-      else if(won.coins){q.fillStyle='#ffd166';q.strokeStyle='#fff';q.lineWidth=.08;q.beginPath();q.arc(0,0,.55,0,7);q.fill();q.stroke();q.beginPath();q.arc(0,0,.32,0,7);q.stroke()}
-      else{q.fillStyle='#ff5fd2';q.strokeStyle='#fff';q.lineWidth=.08;q.beginPath();q.moveTo(0,-.7);q.lineTo(.55,0);q.lineTo(0,.7);q.lineTo(-.55,0);q.closePath();q.fill();q.stroke()}
+      else{if(won.coins){q.save();if(won.gems)q.translate(-.65,0);q.fillStyle='#ffd166';q.strokeStyle='#fff';q.lineWidth=.08;q.beginPath();q.arc(0,0,.55,0,7);q.fill();q.stroke();q.beginPath();q.arc(0,0,.32,0,7);q.stroke();q.restore()}
+      if(won.gems){q.save();if(won.coins)q.translate(.65,0);q.fillStyle='#ff5fd2';q.strokeStyle='#fff';q.lineWidth=.08;q.beginPath();q.moveTo(0,-.7);q.lineTo(.55,0);q.lineTo(0,.7);q.lineTo(-.55,0);q.closePath();q.fill();q.stroke();q.restore()}}
       q.restore();
     }
     if(up===1&&!done){done=true;title.textContent=label;ok.hidden=false;use.hidden=!won.skin}
