@@ -1293,6 +1293,59 @@ function endDuel(){
   if(!duel)return;
   finishDuel();clearInterval(duel.timer);duel.offs.forEach(off=>off());duel=null;
 }
+// новини пише власник гри: нова новина — рядок ['дата','текст українською','English text']
+const NEWS=[];
+// відгуки: reviews/<uid>, по одному від гравця; новий замінює старий
+let reviewTab='list';
+// фільтр відгуків: мати, образи, 18+, посилання й телефони. Слова перевіряються з початку, щоб не чіпати «небо» чи «аналіз»
+const BAD_UK=/^(?:на|по|за|ви|вы|від|от|про|при|пере|роз|раз|до|об|ни|ні|з|с|у|а)?(?:ху[йяєеюї]|п[иі]зд|[єїе]б[аеуіиол]|[йь]оба|ёб|бля|сук[аиуо]|муд[аи][кцл]|г[ао]ндон|довбо|долбо|п[иі]д[оа]р|педик|шлюх|курв|залуп|дроч|порн|секс|еротик|эротик|минет|мінет|г[іо]вн|срак|срат|деб[іи]л|[іи]д[іи]от|придур)|^(?:анал|анальн\S*|лох|лохи|лоха)$/;
+const BAD_EN=/^(?:fuck|shit|bitch|porn|sex|dick|cunt|asshole|nude|pussy|whore|slut|nigg|xxx)|^ass$/;
+function badReview(text){
+  const t=text.toLowerCase().replace(/[’'ʼ*_]/g,'');
+  if(/18\s*\+|https?:|www\.|t\.me|[a-zа-яіїєґ0-9]\.(?:com|net|org|ua|ru)(?![a-z])|(?:\d[\s()-]*){9,}/.test(t))return true;
+  const look={a:'а',e:'е',o:'о',p:'р',c:'с',x:'х',y:'у',i:'і',k:'к'};
+  // літери через пробіл чи крапку («х у й») склеюються назад у слово
+  const words=t.replace(/(?<!\p{L})\p{L}(?:[\s.\-]+\p{L}(?!\p{L}))+/gu,m=>m.replace(/[\s.\-]+/g,'')).match(/\p{L}+/gu)||[];
+  return words.some(w=>/[а-яіїєґё]/.test(w)?BAD_UK.test(w.replace(/[aeopcxyik]/g,l=>look[l])):BAD_EN.test(w));
+}
+function reviewsScreen(){
+  const {note,list}=liveScreen(L('Відгуки','Reviews'));
+  const tabs=document.createElement('div');tabs.className='row';view.insertBefore(tabs,note);
+  for(const [k,label] of [['write',L('Писати відгук','Write a review')],['list',L('Відгуки','Reviews')]])
+    btn(tabs,label,()=>{reviewTab=k;reviewsScreen()}).setAttribute('aria-pressed',reviewTab===k);
+  if(reviewTab==='write'){
+    const form=document.createElement('form'),stars=document.createElement('select'),text=document.createElement('input');
+    form.className='auth';
+    for(let n=5;n;n--)stars.add(new Option('★'.repeat(n),n));
+    stars.setAttribute('aria-label',L('Оцінка','Rating'));
+    text.placeholder=L('Твій відгук про гру','Your review of the game');text.setAttribute('aria-label',text.placeholder);text.maxLength=300;text.required=true;
+    const rules=document.createElement('small');
+    rules.textContent=L('Правила: без матів, образ, 18+, посилань і телефонів.','Rules: no swearing, insults, 18+ content, links or phone numbers.');
+    form.append(rules,stars,text);btn(form,L('Надіслати','Send'),null);view.insertBefore(form,list);
+    form.onsubmit=e=>{e.preventDefault();const t=text.value.trim();if(!t)return;
+      if(badReview(t)){note.textContent=L('Відгук порушує правила, тому не надісланий.','This review breaks the rules, so it was not sent.');return}
+      db.ref('reviews/'+me.uid).set({name:me.name,stars:+stars.value,text:t,at:Date.now()}).then(()=>{
+        if(!form.isConnected)return;
+        reviewTab='list';reviewsScreen()},failed(note))};
+    return;
+  }
+  const ref=db.ref('reviews'),cb=ref.on('value',v=>{
+    list.textContent='';
+    // свій відгук зверху, далі чужі — новіші першими
+    const {[me.uid]:mine,...others}=Object.fromEntries(Object.entries(v.val()||{}).filter(([,r])=>!badReview(r.text)));
+    const all=[...(mine?[{...mine,name:`${mine.name} (${L('ти','you')})`}]:[]),...Object.values(others).sort((a,b)=>b.at-a.at).slice(0,50)];
+    if(!all.length)empty(list,'Відгуків ще нема. Напиши перший!','No reviews yet. Write the first one!');
+    for(const r of all)questRow(list,`${r.name}  ${'★'.repeat(r.stars)}`,r.text);
+    // свій відгук (він перший) можна видалити; друге натискання підтверджує
+    if(mine){
+      let sure=false;
+      const b=btn(list.firstChild,L('Видалити мій відгук','Delete my review'),()=>{
+        if(!sure){sure=true;b.textContent=L('Точно видалити?','Really delete?');return}
+        db.ref('reviews/'+me.uid).remove().catch(failed(note))});
+    }
+  },failed(note));
+  subs.push(()=>ref.off('value',cb));
+}
 function screen(name){
   stopLive();curScreen=name;view.textContent='';
   menu.classList.toggle('levels',name==='levels');
@@ -1305,6 +1358,8 @@ function screen(name){
     if(!open){b.style.background='#777';b.style.color='#ddd';b.setAttribute('aria-disabled','true')}
     btn(view,'Практикувати',()=>screen('train'),'big');
     btn(view,'Налаштування',()=>screen('settings'),'big');
+    btn(view,L('Новини','News'),()=>screen('news'),'big');
+    btn(view,L('Відгуки','Reviews'),()=>{if(!me)return authScreen(false);curScreen='live';reviewTab='list';reviewsScreen()},'big');
     const note=box('');note.setAttribute('role','status');
     const side=box('side');
     for(const [label,open,news] of [['Онлайн',onlineScreen,0],['Друзі',friendsScreen,Object.keys(requests).length],['Дуель',duelScreen,Object.keys(invites).length]]){
@@ -1312,6 +1367,11 @@ function screen(name){
       if(news)b.textContent+=` (${news})`;
     }
     btn(view,'← Назад',()=>screen('main'),'back');return}
+  if(name==='news'){
+    box('',L('Новини','News'));const list=box('list');
+    for(const [date,uk,en] of NEWS)questRow(list,date,L(uk,en));
+    if(!NEWS.length)empty(list,'Новин поки нема','No news yet');
+    btn(view,'← Назад',()=>screen('other'),'back');return}
   if(name==='settings'){
     box('','Налаштування');
     btn(view,L('Звук: ','Sound: ')+(sound?L('увімк.','on'):L('вимк.','off')),()=>{sound=!sound;save();screen('settings')},'big');
