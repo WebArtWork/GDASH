@@ -904,25 +904,29 @@ function mergeQuests(a={},b={}){
   return out;
 }
 // святкові подарунки додає власник гри: нове свято — це ще один рядок у HOLIDAYS.
-// id не повторювати; from і to — місцевий час, місяці рахуються з 0; hours — як часто з’являється новий бокс;
+// id не повторювати; from і to — місцевий час, місяці рахуються з 0; hours — через скільки годин після відкриття з’являється новий бокс;
 // skin — номер святкового скіна в SKINS (по одному на кожен режим, отриманий лишається назавжди)
 const HOLIDAYS=[
-  {id:'xmas2026',icon:'🎄',name:['Різдвяний бокс','Christmas box'],from:new Date(2026,11,1),to:new Date(2027,0,1),hours:8,skin:8}];
+  {id:'xmas2026',icon:'🎄',name:['Різдвяний бокс','Christmas box'],from:new Date(2026,11,1),to:new Date(2027,0,1),hours:1,skin:8}];
 const activeHolidays=()=>HOLIDAYS.filter(h=>Date.now()>=h.from&&Date.now()<h.to);
-const giftSlot=h=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/(h.hours*36e5));
-const giftReady=h=>Date.now()>=h.from&&Date.now()<h.to&&!(gifts[h.id]>=giftSlot(h));
+// gifts[h.id] — коли востаннє забрали безкоштовний бокс; наступний через h.hours після цього
+const boxAt=h=>(gifts[h.id]||0)+h.hours*36e5;
+const giftReady=h=>Date.now()>=h.from&&Date.now()<h.to&&Date.now()>=boxAt(h);
 const missingSkins=h=>Object.keys(MODES).filter(m=>!bought.includes(m+':'+h.skin));
 // що в боксі: 10% новий скін (без повторів), 45% 100 або 200 монет, 30% 50 гемів, 15% 50 гемів і 150 монет
 // price: [монети, геми] для купленого боксу; без нього — безкоштовний, раз на h.hours
 const BOX_PRICES=[[200,0],[0,50]];
+// купити можна BUY_LIMIT боксів на день, за монети й геми разом; лічильник дня зберігається в gifts
+const BUY_LIMIT=3,buyKey=h=>`${h.id}:buy:${Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)}`;
+const buysLeft=h=>Math.max(0,BUY_LIMIT-(gifts[buyKey(h)]||0));
 function openBox(h,price){
   if(price){
     const [c,gm]=price;
-    if(!activeHolidays().includes(h)||coins<c||gems<gm)return null;
-    coins-=c;gems-=gm;
+    if(!activeHolidays().includes(h)||!buysLeft(h)||coins<c||gems<gm)return null;
+    coins-=c;gems-=gm;gifts[buyKey(h)]=(gifts[buyKey(h)]||0)+1;
   }else{
     if(!giftReady(h))return null;
-    gifts[h.id]=giftSlot(h);
+    gifts[h.id]=Date.now();
   }
   const left=missingSkins(h),r=Math.random(),pick=a=>a[Math.floor(Math.random()*a.length)];
   let won;
@@ -963,7 +967,7 @@ const timeUntil=date=>{
   const t=Math.max(0,Math.ceil((date-Date.now())/1000)),two=v=>String(v).padStart(2,'0'),days=Math.floor(t/86400);
   return`${days?`${days} ${L('д','d')} `:''}${two(Math.floor(t/3600)%24)}:${two(Math.floor(t/60)%60)}:${two(t%60)}`;
 };
-function nextBox(h){const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate(),(Math.floor(n.getHours()/h.hours)+1)*h.hours)}
+const nextBox=h=>new Date(boxAt(h));
 function giftInfo(h){
   const gone=`${L('Свято закінчиться через','Holiday ends in')} ${timeUntil(h.to)}`;
   return giftReady(h)||nextBox(h)>=h.to?gone:`${L('Новий бокс через','Next box in')} ${timeUntil(nextBox(h))} · ${gone}`;
@@ -975,16 +979,13 @@ function giftList(){
     const ready=giftReady(h);
     questRow(list,`${h.icon} ${L(...h.name)}`,giftInfo(h),ready,!ready,()=>{const won=openBox(h);screen('shop');if(won)showBox(won)}).dataset.gift=h.id;
     const shop=document.createElement('div');shop.className='row';list.append(shop);
-    for(const n of [1,3])for(const price of BOX_PRICES){
-      // купуємо всі разом або жодного: спершу перевіряємо, чи вистачає на всі
-      const [c,gm]=price.map(v=>v*n),poor=()=>coins<c||gems<gm;
-      const b=btn(shop,'',()=>{
-        if(poor())return;
-        const won=Array.from({length:n},()=>openBox(h,price)).filter(Boolean);
-        if(won.length){screen('shop');showBox(...won)}});
-      b.textContent=`${n>1?L('Купити 3 бокси','Buy 3 boxes'):L('Купити бокс','Buy a box')}: ${priceText(c,gm)}`;
-      if(poor())b.style.opacity=.55;
+    const buys=buysLeft(h);
+    for(const price of BOX_PRICES){
+      const b=btn(shop,'',()=>{const won=openBox(h,price);if(won){screen('shop');showBox(won)}});
+      b.textContent=`${L('Купити бокс','Buy a box')}: ${priceText(...price)}`;
+      if(!buys||coins<price[0]||gems<price[1])b.style.opacity=.55;
     }
+    empty(list,`Купити сьогодні ще можна: ${buys} з ${BUY_LIMIT}`,`Boxes you can still buy today: ${buys} of ${BUY_LIMIT}`);
     // які святкові скіни вже є
     const left=missingSkins(h),have=Object.keys(MODES).length-left.length;
     empty(list,`Святкові скіни: ${have} з ${Object.keys(MODES).length}. Хто не випав до кінця свята, той зникне.`,`Holiday skins: ${have} of ${Object.keys(MODES).length}. Those not won before the holiday ends are gone.`);
@@ -1000,15 +1001,15 @@ function giftList(){
 // відкриття на весь екран: бокс трясеться, кришка відлітає, з’являється приз
 const opening=document.getElementById('opening'),boxCanvas=document.getElementById('boxcv');
 let boxFrame=0;
-// кілька боксів відкриваються по черзі; усі призи вже зараховані
-function showBox(won,...rest){
+function showBox(won){
   const q=boxCanvas.getContext('2d'),t0=performance.now(),title=document.getElementById('boxtitle'),ok=document.getElementById('boxok'),use=document.getElementById('boxuse');
   const label=won.skin?`${L('Новий скін','New skin')}: ${T(MODES[won.mode][0])}`:[won.gems&&`+${won.gems} ${L('гемів','gems')}`,won.coins&&`+${won.coins} ${L('монет','coins')}`].filter(Boolean).join(' ');
-  title.textContent='';ok.hidden=use.hidden=true;ok.textContent=rest.length?`${L('Далі','Next')} (${rest.length})`:L('Чудово','Great');use.textContent=L('Обрати скін','Use this skin');
-  const next=()=>rest.length?showBox(...rest):closeBox();
-  ok.onclick=next;use.onclick=()=>{skins[won.mode]=won.skin;save();next()};
+  title.textContent='';ok.hidden=use.hidden=true;ok.textContent=L('Чудово','Great');use.textContent=L('Обрати скін','Use this skin');
+  ok.onclick=closeBox;use.onclick=()=>{skins[won.mode]=won.skin;save();closeBox()};
   opening.hidden=false;cancelAnimationFrame(boxFrame);
   let burst=false,done=false;
+  // зі скіном бокс трясеться довше й сипле золотими іскрами
+  const at=won.skin?4:1.5;
   const sound_=(f,len,type,vol)=>{if(sound&&ac)note(f,len,type,vol)};
   try{ac=ac||new AudioContext();ac.resume()}catch(e){}
   const frame=now=>{
@@ -1016,8 +1017,8 @@ function showBox(won,...rest){
     if(boxCanvas.width!==Math.round(w*d)||boxCanvas.height!==Math.round(h*d)){boxCanvas.width=Math.round(w*d);boxCanvas.height=Math.round(h*d)}
     q.setTransform(d,0,0,d,0,0);q.clearRect(0,0,w,h);
     q.fillStyle='#ffffffaa';for(let i=0;i<60;i++){q.beginPath();q.arc((i*97.3+Math.sin(t+i)*20+w)%w,(i*53.7+t*(30+i%4*14))%h,1+i%3,0,7);q.fill()}
-    const open=Math.max(0,Math.min(1,(t-1.5)/.6)),shake=t<1.5?Math.sin(t*38)*.14*(t/1.5):0,cx=w/2,cy=h*.6;
-    if(t>=1.5&&!burst){burst=true;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>sound_(f,.3,'square',.07),i*90))}
+    const open=Math.max(0,Math.min(1,(t-at)/.6)),shake=t<at?Math.sin(t*38)*.14*(t/at):0,cx=w/2,cy=h*.6;
+    if(t>=at&&!burst){burst=true;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>sound_(f,.3,'square',.07),i*90))}
     // промені з відкритої коробки
     if(open){q.save();q.translate(cx,cy-u*.6);q.rotate(t*.5);q.fillStyle=`rgba(255,214,102,${.22*open})`;
       for(let i=0;i<10;i++){q.rotate(Math.PI/5);q.beginPath();q.moveTo(0,0);q.lineTo(u*4,-u*.45);q.lineTo(u*4,u*.45);q.fill()}q.restore()}
@@ -1028,8 +1029,19 @@ function showBox(won,...rest){
     q.fillStyle='#e63946';q.fillRect(-1.15,-1,2.3,.45);q.fillStyle='#ffd166';q.fillRect(-.18,-1,.36,.45);
     q.strokeStyle='#ffd166';q.lineWidth=.16;for(const k of [-1,1]){q.beginPath();q.ellipse(k*.32,-1.18,.3,.17,k*.5,0,7);q.stroke()}
     q.restore();
+    if(won.skin){
+      // іскри вилітають з-під кришки: чим ближче до відкриття, тим їх більше
+      const n=Math.round(t<at?10+70*t/at:90);
+      q.save();q.strokeStyle='#ffd700';q.lineCap='round';q.shadowColor='#ffb300';q.shadowBlur=12;
+      for(let i=0;i<n;i++){
+        const life=(t*(.8+i%5*.12)+i*.618)%1,a=-Math.PI/2+((i*.381)%1-.5)*2.8,v=u*(2+i%7*.45);
+        const at_=k=>[cx+Math.cos(a)*v*k,cy-u*.6+Math.sin(a)*v*k+u*1.8*k*k];
+        q.globalAlpha=1-life;q.lineWidth=2+i%3;q.beginPath();q.moveTo(...at_(Math.max(0,life-.07)));q.lineTo(...at_(life));q.stroke();
+      }
+      q.restore();
+    }
     // приз піднімається з коробки
-    const up=Math.max(0,Math.min(1,(t-1.8)/.7));
+    const up=Math.max(0,Math.min(1,(t-at-.3)/.7));
     if(up){
       const e=1-(1-up)**3,y=cy-u*(.3+e*2);
       q.save();q.translate(cx,y);q.scale(u*(.4+e),u*(.4+e));
@@ -1051,7 +1063,7 @@ function closeBox(){
 function questTick(){
   const gifting=curScreen==='shop'&&page===SHOP.length;
   if(state!=='menu'||!(curScreen==='quests'||gifting))return;
-  const ids=periodIds().join();
+  const ids=periodIds().join()+(gifting?HOLIDAYS.map(giftReady).join():'');
   if(shownIds&&shownIds!==ids){shownIds=ids;screen(curScreen);return}
   shownIds=ids;
   if(gifting){
