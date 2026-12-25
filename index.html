@@ -975,10 +975,15 @@ function giftList(){
     const ready=giftReady(h);
     questRow(list,`${h.icon} ${L(...h.name)}`,giftInfo(h),ready,!ready,()=>{const won=openBox(h);screen('shop');if(won)showBox(won)}).dataset.gift=h.id;
     const shop=document.createElement('div');shop.className='row';list.append(shop);
-    for(const price of BOX_PRICES){
-      const b=btn(shop,'',()=>{const won=openBox(h,price);if(won){screen('shop');showBox(won)}});
-      b.textContent=`${L('Купити бокс','Buy a box')}: ${priceText(...price)}`;
-      if(coins<price[0]||gems<price[1])b.style.opacity=.55;
+    for(const n of [1,3])for(const price of BOX_PRICES){
+      // купуємо всі разом або жодного: спершу перевіряємо, чи вистачає на всі
+      const [c,gm]=price.map(v=>v*n),poor=()=>coins<c||gems<gm;
+      const b=btn(shop,'',()=>{
+        if(poor())return;
+        const won=Array.from({length:n},()=>openBox(h,price)).filter(Boolean);
+        if(won.length){screen('shop');showBox(...won)}});
+      b.textContent=`${n>1?L('Купити 3 бокси','Buy 3 boxes'):L('Купити бокс','Buy a box')}: ${priceText(c,gm)}`;
+      if(poor())b.style.opacity=.55;
     }
     // які святкові скіни вже є
     const left=missingSkins(h),have=Object.keys(MODES).length-left.length;
@@ -995,11 +1000,13 @@ function giftList(){
 // відкриття на весь екран: бокс трясеться, кришка відлітає, з’являється приз
 const opening=document.getElementById('opening'),boxCanvas=document.getElementById('boxcv');
 let boxFrame=0;
-function showBox(won){
+// кілька боксів відкриваються по черзі; усі призи вже зараховані
+function showBox(won,...rest){
   const q=boxCanvas.getContext('2d'),t0=performance.now(),title=document.getElementById('boxtitle'),ok=document.getElementById('boxok'),use=document.getElementById('boxuse');
   const label=won.skin?`${L('Новий скін','New skin')}: ${T(MODES[won.mode][0])}`:[won.gems&&`+${won.gems} ${L('гемів','gems')}`,won.coins&&`+${won.coins} ${L('монет','coins')}`].filter(Boolean).join(' ');
-  title.textContent='';ok.hidden=use.hidden=true;ok.textContent=L('Чудово','Great');use.textContent=L('Обрати скін','Use this skin');
-  ok.onclick=closeBox;use.onclick=()=>{skins[won.mode]=won.skin;save();closeBox()};
+  title.textContent='';ok.hidden=use.hidden=true;ok.textContent=rest.length?`${L('Далі','Next')} (${rest.length})`:L('Чудово','Great');use.textContent=L('Обрати скін','Use this skin');
+  const next=()=>rest.length?showBox(...rest):closeBox();
+  ok.onclick=next;use.onclick=()=>{skins[won.mode]=won.skin;save();next()};
   opening.hidden=false;cancelAnimationFrame(boxFrame);
   let burst=false,done=false;
   const sound_=(f,len,type,vol)=>{if(sound&&ac)note(f,len,type,vol)};
